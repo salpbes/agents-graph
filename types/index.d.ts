@@ -110,6 +110,8 @@ export type Snapshot = {
   cost?: number
   /** Plan-usage windows; empty or absent off a subscription, where cost is the bill instead. */
   limits?: Limit[]
+  /** Signed in to something that bills each request (an API key, a cloud provider): only then is `cost` money spent. */
+  isMetered?: boolean
   tasks?: BgTask[]
   talks?: Talk[]
   /** No turn and no agent runs: a step still in progress is paused, not under way. */
@@ -137,6 +139,7 @@ declare module 'claude-code' {
       turnAt: number
       model: string
       cost: number
+      isMetered: boolean
       limits: Shaped<Limit[]>
       tasks: Shaped<BgTask[]>
       talks: Shaped<Talk[]>

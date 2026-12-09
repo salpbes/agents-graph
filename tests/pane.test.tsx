@@ -148,3 +148,17 @@ test('other sessions are drawn as a list, open by number, fold away, and fit the
   await ui.unmount()
 })
 
+for (const [isMetered, word] of [[false, 'no dollars on a subscription, even before its limits are known'], [true, 'the cost where each request is billed']] as const) {
+  test(`the pane shows ${word}`, async ($, on) => {
+    const held = (key: string, value: unknown) => on('state.get', { plugin: 'agents-graph', key } as never, () => ({ value: { value, version: 1 } }) as never)
+    on('clock.now', () => ({ value: 1_000_000 }))
+    held('cost', 49.75)
+    held('model', 'claude-opus-5-5')
+    held('isMetered', isMetered)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const drawn = (await ui.findAll({ type: 'Svg' })).map(p => String(p.props.source)).join('')
+    await ui.unmount()
+    expect(/>[^<]*\$\d/.test(drawn)).toBe(isMetered)
+  })
+}
+

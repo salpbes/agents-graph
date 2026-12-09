@@ -32,6 +32,7 @@ const activity = atom({ plugin: 'agents-graph', key: 'activity' } as const, '')
 const turnAt = atom({ plugin: 'agents-graph', key: 'turnAt' } as const, 0)
 const model = atom({ plugin: 'agents-graph', key: 'model' } as const, '')
 const cost = atom({ plugin: 'agents-graph', key: 'cost' } as const, 0)
+const isMetered = atom({ plugin: 'agents-graph', key: 'isMetered' } as const, false)
 const limits = atom({ plugin: 'agents-graph', key: 'limits' } as const, [] as Limit[], { shape: 'limits-1' })
 const tasks = atom({ plugin: 'agents-graph', key: 'tasks' } as const, [] as BgTask[], { shape: 'tasks-1' })
 const talks = atom({ plugin: 'agents-graph', key: 'talks' } as const, [] as Talk[], { shape: 'talks-1' })
@@ -262,6 +263,8 @@ const syncAgents = async ($: EngineInterface, t: number) => {
   if (changed) await update($, agents, () => [...byId.values()].slice(-AGENTS_MAX))
 }
 
+// The sign-ins that bill by the request. Any other, or one not known, shows no dollars.
+const METERED = /^(?:console|api-key|bedrock|vertex|foundry|mantle|anthropic-?aws)/i
 let lastContextRead = 0
 const readContext = async ($: EngineInterface, t: number) => {
   if (t - lastContextRead < 5000) return
@@ -271,6 +274,8 @@ const readContext = async ($: EngineInterface, t: number) => {
   const usd = usage.cost?.usd ?? 0
   if (usd !== (await read($, cost))) await update($, cost, () => usd)
   await readLimits($, usage.rateLimits ?? [], t)
+  const signIn = await $.session.identity().then(i => i?.kind ?? '', () => '')
+  if (METERED.test(signIn) !== (await read($, isMetered))) await update($, isMetered, () => METERED.test(signIn))
   const m = await $.session.model().catch(() => '')
   if (m && m !== (await read($, model))) await update($, model, () => m)
   if ((c.tokens ?? 0) !== (await read($, context))) await update($, context, () => c.tokens ?? 0)
@@ -359,6 +364,7 @@ const snapshotOf = async ($: EngineInterface, t: number): Promise<Snapshot> => {
     ...((await read($, model)) ? { model: await read($, model) } : {}),
     ...((await read($, cost)) > 0 ? { cost: await read($, cost) } : {}),
     limits: await read($, limits),
+    isMetered: await read($, isMetered),
     tasks: (await read($, tasks)).slice(-15),
     talks: (await read($, talks)).slice(-8),
     isPaused: !(await read($, inTurn)) && !(await read($, agents)).some(isLive),

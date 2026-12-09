@@ -70,7 +70,9 @@ const heading = (x: number, y: number, text: string, counter: string, kind?: Par
 
 // ---- plan usage ---------------------------------------------------------------------
 
-export const onPlan = (s: Snapshot) => (s.limits?.length ?? 0) > 0
+// Dollars show only where each request is billed. No limits yet says nothing: a
+// subscription has none either until the first answer after a start.
+export const onPlan = (s: Snapshot) => (s.limits?.length ?? 0) > 0 || !s.isMetered
 const ORDER = ['five_hour', 'seven_day']
 const sortedLimits = (s: Snapshot) => [...(s.limits ?? [])].sort((a, b) => (ORDER.indexOf(a.kind) + 1 || 9) - (ORDER.indexOf(b.kind) + 1 || 9))
 const limitFill = (pct: number) => (pct >= 95 ? 'var(--err)' : pct >= 80 ? 'var(--warn)' : 'var(--bar)')
