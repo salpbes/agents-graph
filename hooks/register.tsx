@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Agent, AgentStatus, BgTask, Limit, Self, Skill, Snapshot, Step, Talk } from '../types'
 import { setPerson, targetOf } from './fun'
 import { othersPicture } from './others'
+import { summaryText } from './summary'
 import { gist, talkLine, talksPicture } from './talk'
 import { bodyPicture, clock, cut, describe, headerPicture, isLive, isStalled, stateOf, tasksPicture, tokens } from './graph'
 import { backdrop, setLook, setTone } from './theme'
@@ -208,7 +209,6 @@ const syncAgents = async ($: EngineInterface, t: number) => {
   for (const info of listed) {
     if (info.teammateId) continue
     const known = byId.get(info.id)
-    const samples = Array.isArray(info.tokenSamples) ? info.tokenSamples.slice(-16) : undefined
     const tok = typeof info.tokenCount === 'number' && info.tokenCount > 0 ? info.tokenCount : undefined
     const aModel = info.model ?? info.lastRequest?.model
     const aEffort = info.effort ?? info.lastRequest?.effort
@@ -226,7 +226,6 @@ const syncAgents = async ($: EngineInterface, t: number) => {
         startedAt: info.startTime || t,
         ...(info.parentId ? { parentId: info.parentId } : {}),
         ...(tok ? { tokens: tok } : {}),
-        ...(samples ? { samples } : {}),
         ...(aModel ? { model: aModel } : {}),
         ...(aEffort !== undefined ? { effort: String(aEffort) } : {}),
         ...(aCost ? { cost: aCost } : {}),
@@ -241,7 +240,6 @@ const syncAgents = async ($: EngineInterface, t: number) => {
       next = { ...next, status: info.status as AgentStatus, endedAt: isLive({ status: info.status } as Agent) ? undefined : (known.endedAt ?? t) }
     }
     if (tok && tok !== known.tokens) next = { ...next, tokens: tok, activeAt: t }
-    if (samples && samples.join() !== (known.samples ?? []).join()) next = { ...next, samples }
     if (aModel && aModel !== known.model) next = { ...next, model: aModel }
     if (aEffort !== undefined && String(aEffort) !== known.effort) next = { ...next, effort: String(aEffort) }
     if (aCost && aCost !== known.cost) next = { ...next, cost: aCost }
@@ -510,7 +508,7 @@ const tick = async ($: EngineInterface) => {
 export const register: Register = (on, options) => {
   setPerson(options.yourName)
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'agents-graph', description: 'Show the live graph of your agents, skills and plans' })
+    await $.command.register({ name: 'agents-graph', description: 'Show what your agents are doing: the pane, and a short summary' })
     // The 3D view is an extra: without its folder there is no command for it.
     if (await $.fs.exists(`${$.plugin.root}/viewer/server.mjs`).catch(() => false)) {
       await $.command.register({ name: 'agents-3d', description: 'Open the 3D view of your agents in the browser' })
@@ -534,8 +532,10 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'agents-graph' }, async $ => {
-    await $.ui.open({ id: PANE, title: TITLE, focus: true })
-    return { text: 'Agents graph opened.' }
+    // Where no surface draws panes the reply is all there is to see.
+    await quiet($.ui.open({ id: PANE, title: TITLE, focus: true }))
+    const t = await $.clock.now()
+    return { text: summaryText(await snapshotOf($, t), await read($, others), t) }
   })
 
   on('session.end', async ($, e, next) => {

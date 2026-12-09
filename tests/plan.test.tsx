@@ -171,3 +171,19 @@ test('Mastermind is a brain, and a referee and a judge look the part', async ($,
   expect(dressed).toContain(WIG)
 })
 
+test('the command replies with a summary, even where no pane can open', async ($, on) => {
+  engine(on)
+  on('ui.open', () => {
+    throw new Error('no-surface')
+  })
+  on('agent.spawn', () => ({ agentId: 'a1', model: 'claude-haiku-5-5' }) as never)
+  await $.turn.start({ text: 'go', turnId: 't1' } as never)
+  await $.tool.call({ tool: PLAN, items: steps('Look around', 'Fix it') } as never)
+  await $.agent.spawn({ description: 'Find the bug', prompt: 'x', subagentType: 'Explore' } as never)
+  const reply = (await $.command.run({ command: 'agents-graph', args: '' } as never)) as { text?: string }
+  expect(reply.text).toContain('This session: working, 0 of 2 steps done')
+  expect(reply.text).toContain('Now: Look around')
+  expect(reply.text).toContain('Agents: Find the bug (0:00)')
+  expect(reply.text).not.toContain('$')
+})
+

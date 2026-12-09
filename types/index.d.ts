@@ -12,8 +12,6 @@ export type Agent = {
   /** The agent that spawned it; absent for the main conversation. */
   parentId?: string
   tokens?: number
-  /** The engine's last token readings, about 5 s apart, for the sparkline. */
-  samples?: number[]
   /** Calls per tool name. */
   tools?: Record<string, number>
   /** The tool it is running now. */

@@ -18,7 +18,7 @@ A live side pane for Claude Code that shows what your agents are doing, drawn as
 - **The crew:** which models did the work.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
 
-In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part.
+In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part. A working agent has a heartbeat: strong while it uses a tool, gentle while it thinks, flat when it has done nothing for three minutes. It also collects a coffee cup for every 40k tokens.
 
 Switches at the top of the pane change the look (**Comic** or **Clean**) and the colours (**Auto**, **Light** or **Dark**). Time estimates are guesses based on finished steps and agents.
 
@@ -40,7 +40,7 @@ From a shell:
 claude plugin install agents-graph --marketplace salpbes/agents-graph
 ```
 
-The pane opens by itself when a session starts. `/agents-graph` brings it back.
+The pane opens by itself when a session starts. `/agents-graph` brings it back, and replies with a short text summary: the current step, running agents, plan usage and your other sessions.
 
 ## Updating
 
@@ -70,7 +70,7 @@ The mod makes no network requests of its own. It asks Claude Code which kind of 
 ## Good to know
 
 - It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows only.
-- The drawn version needs the desktop or mobile app. The terminal shows a plain text list.
+- The drawn pane needs the Claude desktop app. The terminal shows a plain text list. The mobile app does not show the pane (tried through Remote Control); there, `/agents-graph` is meant to give you the text summary in its reply.
 - The plan comes from the desktop app's task list, or from `TodoWrite`. Other task lists are not read.
 
 ## Development

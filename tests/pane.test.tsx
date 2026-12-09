@@ -162,3 +162,24 @@ for (const [isMetered, word] of [[false, 'no dollars on a subscription, even bef
   })
 }
 
+test('each agent shows a heartbeat that fits its state, and its cups', async ($, on) => {
+  const now = 10_000_000
+  const agent = (id: string, x: object) => ({ id, description: id, type: 'Explore', status: 'running', startedAt: now - 600_000, activeAt: now, model: 'claude-haiku-5-5', ...x })
+  let crew: object[] = []
+  on('clock.now', () => ({ value: now }))
+  on('state.get', { plugin: 'agents-graph', key: 'agents' } as never, () => ({ value: { value: { shape: 'agents-1', value: crew }, version: 1 } }) as never)
+  const draw = async (...list: object[]) => {
+    crew = list
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const src = (await ui.findAll({ type: 'Svg' })).map(p => String(p.props.source)).join('')
+    await ui.unmount()
+    return { pulse: (src.match(/class="pulse-\w+"/g) ?? []).join(), cups: (src.match(/class="cup"/g) ?? []).length, src }
+  }
+  expect(await draw(agent('a', { busy: 1, lastTool: 'Read', tokens: 30_000 }))).toMatchObject({ pulse: 'class="pulse-busy"', cups: 1 })
+  expect(await draw(agent('b', { tokens: 90_000 }))).toMatchObject({ pulse: 'class="pulse-calm"', cups: 3 })
+  expect(await draw(agent('c', { activeAt: now - 300_000 }))).toMatchObject({ pulse: 'class="pulse-flat"', cups: 0 })
+  const done = await draw(agent('d', { status: 'completed', endedAt: now, tokens: 900_000 }))
+  expect(done).toMatchObject({ pulse: '', cups: 1 })
+  expect(done.src).toContain('×23')
+})
+

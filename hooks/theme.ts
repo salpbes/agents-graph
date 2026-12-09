@@ -82,7 +82,6 @@ text{font-family:"Open Sans","Helvetica Neue",Roboto,"Segoe UI",Arial,sans-serif
 .line{stroke:var(--div2);stroke-width:1}.conn{stroke:var(--div);stroke-width:1.5;fill:none}
 .badge{font-size:10.5px;font-weight:700;fill:var(--badge-text)}.bubble{fill:var(--bubble);stroke:none}
 .tok{fill:var(--bg);stroke:var(--input);stroke-width:1}.tok.on{stroke:var(--info)}.tok.x{stroke:var(--err)}
-.spark{fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 </style>`
 
 const COMIC = `<style>
@@ -103,7 +102,6 @@ text{font-family:"Comic Neue","Comic Sans MS","Chalkboard SE","Segoe Print",curs
 .badge{font-family:Impact,Haettenschweiler,"Arial Black",sans-serif;font-size:11.5px;letter-spacing:.05em;fill:var(--badge-text)}
 .bubble{fill:var(--bubble);stroke:var(--ink);stroke-width:1.8}
 .tok{fill:var(--paper);stroke:var(--ink);stroke-width:1.8}.tok.on{fill:var(--yellow)}.tok.x{stroke:var(--err)}
-.spark{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .burst{fill:var(--yellow);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
 .sfx{font-family:Bangers,Impact,Haettenschweiler,"Arial Black",sans-serif;font-size:13px;letter-spacing:.06em;fill:#1b1b1f}
 </style>`

@@ -7,6 +7,8 @@ import type { Face, Icon } from './icons'
 import { modelLook, money } from './models'
 import { SHADOW, badge, cut, esc, fit, isComic, modelBadge, panel, progressBar, shout, svg, wrap } from './theme'
 import type { Picture } from './theme'
+import { cups, heartbeat } from './vitals'
+import type { Pulse } from './vitals'
 
 // The pictures. A session is a header (title, model, mood, commentary, plan
 // progress, key figures, plan usage), its background work, and a body: the plan
@@ -224,16 +226,6 @@ export const headerPicture = (s: Snapshot, now: number, W: number, isOwn: boolea
 
 // ---- agents ---------------------------------------------------------------------
 
-const spark = (samples: number[] | undefined, x: number, y: number, w: number, h: number, color: string) => {
-  const pts = (samples ?? []).filter(n => n > 0)
-  if (pts.length < 3) return ''
-  const lo = Math.min(...pts)
-  const range = Math.max(...pts) - lo || 1
-  const step = w / (pts.length - 1)
-  const d = pts.map((p, i) => `${(x + i * step).toFixed(1)},${(y + h - ((p - lo) / range) * h).toFixed(1)}`).join(' ')
-  return `<polyline class="spark" stroke="${color}" points="${d}"/>`
-}
-
 type CardOpts = { peers: Agent[]; plan: boolean }
 const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: Agent[], opts: CardOpts) => {
   const comic = isComic()
@@ -305,9 +297,16 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
   y1 += comic ? 9 : 8
   const mb = modelBadge(a.model, lx, y1)
   body += mb.out
-  const sparkW = cw > 290 && (a.samples?.length ?? 0) >= 3 ? 44 : 0
+  // Its vital signs: a row of their own while it lives (comic); else its cups, or in
+  // clean its heartbeat, at the end of this one.
+  const pulse: Pulse | null = stalled ? 'flat' : busy ? 'busy' : running || a.status === 'waiting' ? 'calm' : null
+  const right = x + cw - 12
+  const hasRow = comic && pulse !== null
+  const drunk = hasRow ? { out: '', w: 0 } : cups(a.tokens, right, y1 - 2, 54)
+  const beatW = !comic && pulse && cw > 290 ? 44 : 0
+  const aside = drunk.w || beatW
   const calls = Object.entries(a.tools ?? {}).reduce((n, [t, c]) => (t === 'SubagentHandback' ? n : n + c), 0)
-  const fill = a.tokens && a.contextMax ? Math.round((a.tokens / a.contextMax) * 100) : 0
+  const fill = a.tokens && a.contextMax ? Math.min(100, Math.round((a.tokens / a.contextMax) * 100)) : 0
   const facts = [
     a.tokens ? `${tokens(a.tokens)} tok${fill ? ` · ${fill}% ctx` : ''}` : '',
     calls ? `${calls} call${calls > 1 ? 's' : ''}` : '',
@@ -317,8 +316,14 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
     a.type,
   ].filter(Boolean).join(' · ')
   const fx = lx + (mb.w ? mb.w + 8 : 0)
-  body += `<text x="${fx}" y="${y1 + 13.5}" class="sec sm">${esc(fit(facts, x + cw - 12 - (sparkW ? sparkW + 10 : 0) - fx, 6.1))}</text>`
-  if (sparkW) body += spark(a.samples, x + cw - 12 - sparkW, y1 + 2, sparkW, 13, running ? 'var(--info)' : 'var(--inactive)')
+  body += `<text x="${fx}" y="${y1 + 13.5}" class="sec sm">${esc(fit(facts, x + cw - 12 - (aside ? aside + 10 : 0) - fx, 6.1))}</text>`
+  body += drunk.out
+  if (beatW && pulse) body += heartbeat(pulse, right - beatW, y1 - 2, beatW)
+  if (hasRow && pulse) {
+    y1 += 26
+    const w = Math.min(130, Math.round((right - lx) * 0.45))
+    body += heartbeat(pulse, lx, y1, w) + cups(a.tokens, right, y1 + 1, right - lx - w - 12).out
+  }
   const h = y1 + 27 - y
 
   const out = `<g${isLive(a) ? '' : ' opacity="0.82"'}>${panel(x, y, cw, h, 12, 'card')}${body}</g>`
