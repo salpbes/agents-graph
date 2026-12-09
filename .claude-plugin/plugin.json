@@ -1,0 +1,19 @@
+{
+  "name": "agents-graph",
+  "version": "0.1.0",
+  "description": "A comic-style live pane of what your Claude Code agents are doing: plans, agents, their chatter, background work and plan usage",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "userConfig": {
+    "yourName": {
+      "type": "string",
+      "title": "Your name",
+      "description": "What the crew calls you in the pane",
+      "default": "Inspector"
+    }
+  },
+  "author": {
+    "name": "salpbes",
+    "url": "https://github.com/salpbes"
+  }
+}

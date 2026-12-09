@@ -1,0 +1,76 @@
+# Agents graph
+
+A live side pane for Claude Code that shows what your agents are doing, drawn as a comic.
+
+<p>
+  <img src="docs/chatter.svg" width="430" alt="Crew chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
+  <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
+</p>
+
+<sub>The pictures use made-up data.</sub>
+
+## What it shows
+
+- **Mission log:** the plan Claude is working through, with each agent under the step it was started for: its model, tokens, how full its context is, tool calls, errors and a rough time left.
+- **Crew chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
+- **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. Without a subscription it shows the estimated cost instead.
+- **Background work:** commands, monitors and workflows running behind the chat.
+- **The crew:** which models did the work.
+- **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
+
+Switches at the top of the pane change the look (**Comic** or **Clean**) and the colours (**Auto**, **Light** or **Dark**). Time estimates are guesses based on finished steps and agents.
+
+## Install
+
+In the Claude desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `salpbes/agents-graph`, then **Add plugin**.
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install agents-graph --marketplace salpbes/agents-graph
+```
+
+Answer `y` to add the marketplace, then pick a scope (user scope loads it in every session).
+
+From a shell:
+
+```
+claude plugin install agents-graph --marketplace salpbes/agents-graph
+```
+
+The pane opens by itself when a session starts. `/agents-graph` brings it back.
+
+## Your name
+
+The crew calls you "Inspector". To change it, set **Your name** in the mod's settings, or add this to `~/.claude/settings.json`:
+
+```json
+"pluginConfigs": {
+  "agents-graph@agents-graph": { "options": { "yourName": "Captain Ada" } }
+}
+```
+
+## Privacy
+
+The mod makes no network requests of its own. So that sessions can show each other, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
+
+## Good to know
+
+- It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows only.
+- The drawn version needs the desktop or mobile app. The terminal shows a plain text list.
+- The plan comes from the desktop app's task list, or from `TodoWrite`. Other task lists are not read.
+
+## Development
+
+```
+claude plugin validate .
+claude plugin test .
+```
+
+## Credits
+
+The idea, and parts of the code that tracks plans, agents and sessions, come from [claude-agents-view](https://github.com/qaokss/claude-agents-view) by qaokss (MIT). The Clean look uses colour values from [Cloudscape](https://cloudscape.design/)'s published design tokens (Apache 2.0). This project is not affiliated with Anthropic, AWS or qaokss.
+
+## License
+
+[MIT](LICENSE)

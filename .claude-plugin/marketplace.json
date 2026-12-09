@@ -1,0 +1,11 @@
+{
+  "name": "agents-graph",
+  "owner": { "name": "salpbes" },
+  "plugins": [
+    {
+      "name": "agents-graph",
+      "source": "./",
+      "description": "A comic-style live pane of what your Claude Code agents are doing"
+    }
+  ]
+}
