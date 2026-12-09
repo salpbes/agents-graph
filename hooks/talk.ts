@@ -1,7 +1,7 @@
 import type { Agent, Snapshot, Talk } from '../types'
 import { span } from './eta'
 import { person, personShort } from './fun'
-import { avatar, bubble, inspector, toolIcon } from './icons'
+import { avatar, bubble, inspector, roleOf, toolIcon } from './icons'
 import { modelLook } from './models'
 import { SHADOW, badge, cut, esc, fit, isComic, panel, shout, svg, wrap } from './theme'
 import type { Picture } from './theme'
@@ -110,8 +110,9 @@ export const talksPicture = (s: Snapshot, now: number, W: number): Picture | nul
     const lines = wrap(`${opener} ${t.text}`, bw - 22, 4, 6.5)
     const h = Math.max(30, lines.length * 16 + 12)
     const fx = isBoss ? x1 - 14 : x0 + 14
-    const look = modelLook(isBoss ? s.model : s.agents.find(a => a.id === t.from)?.model)
-    out += t.from === 'you' ? inspector(fx, y + 16, 30) : avatar(look?.color ?? 'var(--m-other)', fx, y + 17, t.kind === 'fail' || t.kind === 'stop' ? 'fail' : t.kind === 'report' || t.kind === 'wrap' ? 'done' : 'busy', 28, isBoss)
+    const who = s.agents.find(a => a.id === t.from)
+    const look = modelLook(isBoss ? s.model : who?.model)
+    out += t.from === 'you' ? inspector(fx, y + 16, 30) : avatar(look?.color ?? 'var(--m-other)', fx, y + 17, t.kind === 'fail' || t.kind === 'stop' ? 'fail' : t.kind === 'report' || t.kind === 'wrap' ? 'done' : 'busy', isBoss ? 32 : 30, isBoss ? 'mastermind' : roleOf(who?.description ?? t.fromName, who?.type))
     out += bubble(bx, y, bw, h, isBoss ? bx + bw + 9 : bx - 9, y + 14, isBoss ? 'right' : 'left')
     lines.forEach((l, i) => {
       const isOpener = i === 0 && l.startsWith(opener)

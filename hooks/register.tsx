@@ -43,9 +43,9 @@ const parked = atom({ plugin: 'agents-graph', key: 'parked' } as const, [] as St
 const toneAtom = atom({ plugin: 'agents-graph', key: 'tone' } as const, 'auto')
 const now = atom({ plugin: 'agents-graph', key: 'now' } as const, 0)
 
-const PLAN_TOOL = 'mcp__ccd_turn__update_plan'
-const WRAP_TOOL = 'mcp__ccd_turn__wrap_up'
-const TODO_TOOL = 'TodoWrite'
+const PLAN_TOOL: string = 'mcp__ccd_turn__update_plan'
+const WRAP_TOOL: string = 'mcp__ccd_turn__wrap_up'
+const TODO_TOOL: string = 'TodoWrite'
 const QUESTION_TOOLS = ['AskUserQuestion', 'ExitPlanMode']
 const INTERNAL_TOOLS = ['SubagentHandback']
 const STALE_MS = 90_000
@@ -389,6 +389,31 @@ const publish = async ($: EngineInterface, t: number, isEnded = false) => {
   lastWrite = t
 }
 
+// A restart empties the session's state, but its last snapshot is still on disk:
+// the log goes on from there. What was running then is not running now.
+const restore = async ($: EngineInterface, sessionId: string) => {
+  // A reload of the mod keeps the state, which is newer than the file.
+  if ((await read($, turnAt)) > 0 || (await read($, plan)).length || (await read($, agents)).length || (await read($, talks)).length) return
+  const file = `${await sharedDir($)}/${sessionId}.json`
+  if (!(await $.fs.exists(file))) return
+  const snap = JSON.parse(await $.fs.read(file)) as Partial<Snapshot> | null
+  if (!snap || snap.sessionId !== sessionId) return
+  const listOf = <T extends object>(v: readonly T[] | undefined, isGood: (x: T) => boolean): T[] =>
+    Array.isArray(v) ? v.filter(x => !!x && typeof x === 'object' && isGood(x)) : []
+  const endedAt = typeof snap.updatedAt === 'number' ? snap.updatedAt : await $.clock.now()
+  const steps = listOf(snap.plan, st => typeof st.content === 'string' && isStatus(st.status))
+  const crew = listOf(snap.agents, a => typeof a.id === 'string' && typeof a.description === 'string' && typeof a.startedAt === 'number')
+  const used = listOf(snap.skills, k => typeof k.id === 'string' && typeof k.name === 'string')
+  const said = listOf(snap.talks, k => typeof k.id === 'string' && typeof k.text === 'string' && typeof k.at === 'number')
+  const jobs = listOf(snap.tasks, k => typeof k.id === 'string' && typeof k.description === 'string' && typeof k.startedAt === 'number')
+  if (steps.length) await update($, plan, () => steps)
+  if (crew.length) await update($, agents, () => crew.map(a => (isLive(a) ? { ...a, status: 'killed' as const, endedAt, busy: 0 } : a)))
+  if (used.length) await update($, skills, () => used.map(k => (k.status === 'active' ? { ...k, status: 'used' as const } : k)))
+  if (said.length) await update($, talks, () => said)
+  if (jobs.length) await update($, tasks, () => jobs.map(k => (k.status === 'running' ? { ...k, status: 'stopped' as const, endedAt } : k)))
+  if (typeof snap.turnAt === 'number') await update($, turnAt, () => snap.turnAt!)
+}
+
 const RANK = { waiting: 0, working: 1, idle: 2 }
 const gather = async ($: EngineInterface, t: number) => {
   const dir = await sharedDir($)
@@ -493,6 +518,8 @@ export const register: Register = (on, options) => {
     try {
       const sessionId = await $.session.id()
       await update($, self, me => ({ ...me, sessionId }))
+      // Before the first tick, which writes the file anew.
+      await quiet(restore($, sessionId))
     } catch {
       // without an id this session is not shared
     }

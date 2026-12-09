@@ -98,8 +98,36 @@ export const toolIcon = (kind: ToolKind, cx: number, cy: number, size = 14, colo
 // ---- avatars, bursts, bubbles (comic) --------------------------------------------
 
 export type Face = 'busy' | 'think' | 'done' | 'fail' | 'stall' | 'idle'
+export type Role = 'mastermind' | 'referee' | 'judge'
+/** The part an agent plays, when its task or its type names one. */
+export const roleOf = (...names: (string | undefined)[]): Role | undefined => {
+  const text = names.filter(Boolean).join(' ').replace(/[-_]/g, ' ')
+  return /\b(?:referee|umpire)/i.test(text) ? 'referee' : /\b(?:judges?|judging|jury|arbiter|arbitrator|adjudicat\w*)\b/i.test(text) ? 'judge' : undefined
+}
+
+const BRAIN =
+  'M9 3.2C7.8 1.5 5.4 1.7 4.8 3.5 3 3.6 1.9 5.3 2.5 6.9 1.1 8 1.1 10 2.5 11 2.3 12.9 3.8 14.3 5.5 14.1 6.3 15.8 8.2 15.9 9 14.8 9.8 15.9 11.7 15.8 12.5 14.1 14.2 14.3 15.7 12.9 15.5 11 16.9 10 16.9 8 15.5 6.9 16.1 5.3 15 3.6 13.2 3.5 12.6 1.7 10.2 1.5 9 3.2Z'
+const brain = (color: string, isBusy: boolean) =>
+  // Sparks while it is at work, then the two halves and their folds.
+  (isBusy ? '<path d="M9 .9V-.9M4.6 1.6 3.6.1M13.4 1.6l1-1.5" stroke="var(--warn)" stroke-width="1.3" stroke-linecap="round"><animate attributeName="opacity" values="1;.15;1" dur="0.9s" repeatCount="indefinite"/></path>' : '') +
+  `<path d="${BRAIN}" fill="${color}" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>` +
+  '<path d="M9 3.4v3.4M5 5.1c1 0 1.7.6 1.7 1.6M13 5.1c-1 0-1.7.6-1.7 1.6M3.7 11.7c.8-.2 1.5.1 1.8.8M14.3 11.7c-.8-.2-1.5.1-1.8.8" fill="none" stroke="var(--ink)" stroke-width="1" stroke-linecap="round"/>' +
+  '<ellipse cx="6" cy="9.4" rx="2.4" ry="2.1" fill="#fff" fill-opacity=".85"/><ellipse cx="12" cy="9.4" rx="2.4" ry="2.1" fill="#fff" fill-opacity=".85"/>'
+
+// What a referee and a judge wear over the robot's head.
+const COSTUME: Record<'referee' | 'judge', string> = {
+  referee:
+    '<path d="M3 6.2C3.1 2.9 5.6 1 9 1s5.9 1.9 6 5.2z" fill="#fff" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="M6 2v4M9 1.2v5M12 2v4" stroke="#1b1b1f" stroke-width="1.5"/><path d="M1.6 6.4h14.8" stroke="#1b1b1f" stroke-width="1.9" stroke-linecap="round"/>' +
+    '<path d="M9.4 12.4h4.4v1a2.3 2.3 0 1 1-4.4.6z" fill="var(--yellow)" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><circle cx="11.6" cy="14.2" r=".7" fill="#1b1b1f"/>',
+  judge:
+    '<path d="M2.4 13.6c-1.8-.4-1.9-2.4-.7-3-1.2-.8-1-2.6.3-3C1.700 3.600 4.800 1.200 9 1.200s7.300 2.400 7 6.400c1.300.4 1.500 2.200.3 3 1.200.6 1.100 2.600-.7 3-.8-1.200-1-3.600-.9-5.800C13 7.200 11 6 9 5.400 7 6 5 7.200 3.300 7.800c.1 2.200-.1 4.600-.9 5.800z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M4.600 4.700q1-.9 2-.2M8 3.500q1-.9 2 0M11.400 4.500q1-.7 2 .2" fill="none" stroke="#1b1b1f" stroke-width=".8" stroke-linecap="round"/>' +
+    '<path d="m12.400 17.200 3-3" stroke="#1b1b1f" stroke-width="2.600" stroke-linecap="round"/><path d="m12.400 17.200 3-3" stroke="#a9743f" stroke-width="1.300" stroke-linecap="round"/><path d="m13.700 12.500 3.500 3.500" stroke="#1b1b1f" stroke-width="3.400" stroke-linecap="round"/><path d="m13.700 12.500 3.500 3.500" stroke="#a9743f" stroke-width="1.900" stroke-linecap="round"/>',
+}
+
 /** A small robot head in the model's colour, whose face says how it is doing. */
-export const avatar = (color: string, cx: number, cy: number, face: Face, size = 22, isBoss = false) => {
+export const avatar = (color: string, cx: number, cy: number, face: Face, size = 22, role?: Role) => {
   const eyes: Record<Face, string> = {
     busy: '<circle cx="6" cy="9.4" r="1.7" fill="#fff" stroke="var(--ink)" stroke-width=".9"/><circle cx="12" cy="9.4" r="1.7" fill="#fff" stroke="var(--ink)" stroke-width=".9"/><circle cx="6.4" cy="9.4" r=".8" fill="#1b1b1f"/><circle cx="12.4" cy="9.4" r=".8" fill="#1b1b1f"/>',
     think: '<path d="M4.6 9.6h2.8M10.6 9.6h2.8" stroke="#1b1b1f" stroke-width="1.5" stroke-linecap="round"/>',
@@ -119,14 +147,15 @@ export const avatar = (color: string, cx: number, cy: number, face: Face, size =
   const bulb = face === 'busy' ? 'var(--yellow)' : face === 'fail' ? 'var(--err)' : face === 'done' ? 'var(--ok)' : '#ffffff'
   const blink = face === 'busy' ? '<animate attributeName="opacity" values="1;.3;1" dur="0.9s" repeatCount="indefinite"/>' : ''
   const zzz = face === 'stall' ? `<text x="15" y="4" style="font-family:Impact,sans-serif;font-size:6px;fill:var(--ink)">z<tspan dy="-2" style="font-size:5px">z</tspan></text>` : ''
-  const inner =
-    `<path d="M9 4.2V1.8" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round"/><circle cx="9" cy="1.6" r="1.4" fill="${bulb}" stroke="var(--ink)" stroke-width="1">${blink}</circle>` +
+  const antenna = `<path d="M9 4.2V1.8" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round"/><circle cx="9" cy="1.6" r="1.4" fill="${bulb}" stroke="var(--ink)" stroke-width="1">${blink}</circle>`
+  const robot =
     `<rect x="1.4" y="7.4" width="2" height="4" rx="1" fill="${color}" stroke="var(--ink)" stroke-width="1"/><rect x="14.6" y="7.4" width="2" height="4" rx="1" fill="${color}" stroke="var(--ink)" stroke-width="1"/>` +
     `<rect x="2.6" y="4.2" width="12.8" height="11.4" rx="3.4" fill="${color}" stroke="var(--ink)" stroke-width="1.5"/>` +
-    `<rect x="3.8" y="7" width="10.4" height="5" rx="2.2" fill="#ffffff" fill-opacity=".55"/>` +
-    eyes[face] + mouth[face] + zzz +
-    // Mastermind wears a crown.
-    (isBoss ? '<path d="M3.6 5 3 .6l3 2L9 0l3 2.6 3-2L14.4 5z" fill="var(--yellow)" stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="round"/>' : '')
+    `<rect x="3.8" y="7" width="10.4" height="5" rx="2.2" fill="#ffffff" fill-opacity=".55"/>`
+  const inner =
+    role === 'mastermind' ? brain(color, face === 'busy') + eyes[face] + mouth[face] + zzz
+    : role ? robot + eyes[face] + (role === 'referee' ? '' : mouth[face]) + COSTUME[role] + zzz
+    : antenna + robot + eyes[face] + mouth[face] + zzz
   return `<g transform="translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 18})">${inner}</g>`
 }
 

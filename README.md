@@ -11,12 +11,14 @@ A live side pane for Claude Code that shows what your agents are doing, drawn as
 
 ## What it shows
 
-- **Mission log:** the plan Claude is working through, with each agent under the step it was started for: its model, tokens, how full its context is, tool calls, errors and a rough time left.
+- **Mission log:** the plan Claude is working through, with each agent under the step it was started for: its model, tokens, how full its context is, tool calls, errors and a rough time left. It comes back when you reopen a chat, with unfinished work shown as paused.
 - **Crew chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
 - **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. If you pay per request (an API key or a cloud provider), it shows the estimated cost instead.
 - **Background work:** commands, monitors and workflows running behind the chat.
 - **The crew:** which models did the work.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
+
+In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part.
 
 Switches at the top of the pane change the look (**Comic** or **Clean**) and the colours (**Auto**, **Light** or **Dark**). Time estimates are guesses based on finished steps and agents.
 
@@ -63,7 +65,7 @@ The crew calls you "Inspector". To change it, set **Your name** in the mod's set
 
 ## Privacy
 
-The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
+The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
 
 ## Good to know
 

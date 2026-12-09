@@ -1,6 +1,6 @@
 {
   "name": "agents-graph",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A comic-style live pane of what your Claude Code agents are doing: plans, agents, their chatter, background work and plan usage",
   "types": "./types/index.d.ts",
   "license": "MIT",

@@ -100,3 +100,74 @@ test('the crew uses the name you set', { options: { yourName: 'Captain Ada' } },
   expect(said).toContain('Captain Ada → Mastermind: Please fix the login page')
 })
 
+const reopened = (on: any, saved: string) => {
+  engine(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'agents-graph' } }))
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.id', () => ({ value: 's1' }))
+  on('env.get', () => ({ value: 'C:/Users/test' }))
+  on('fs.exists', (_: unknown, e: any) => ({ value: JSON.stringify(e).includes('s1.json') }))
+  on('fs.read', () => ({ value: saved }))
+}
+const start = { cwd: '/', surface: 'desktop', isInteractive: true } as never
+const saved = {
+  sessionId: 's1', title: 'Saved', updatedAt: 900_000, turnAt: 500_000, context: 0, contextPercent: 0, waitingAt: 0, activity: 'Building', skills: [],
+  plan: [{ content: 'One', status: 'completed', startedAt: 1, endedAt: 2 }, { content: 'Two', status: 'in_progress', startedAt: 3 }, { content: 'Three', status: 'pending' }],
+  agents: [{ id: 'a1', description: 'Helper', type: 'Explore', status: 'running', startedAt: 4, step: 'Two', busy: 1 }],
+  talks: [{ id: 't1', at: 5, kind: 'job', from: 'main', to: 'a1', text: 'Help out' }],
+  tasks: [{ id: 'b1', type: 'shell', description: 'Build', status: 'running', startedAt: 6 }],
+}
+
+test('a reopened chat gets its log back, paused, and can go on with it', async ($, on) => {
+  reopened(on, JSON.stringify(saved))
+  await $.session.start(start)
+  const said = await alt($)
+  expect(said).toContain('idle')
+  expect(said).toContain('1 of 3 steps done, now on "Two"')
+  expect(said).toContain('0 agents live')
+  await $.tool.call({ tool: PLAN, advance: true } as never)
+  expect(await alt($)).toContain('2 of 3 steps done, now on "Three"')
+})
+
+test('a mod reload does not bring an older log back', async ($, on) => {
+  reopened(on, JSON.stringify(saved))
+  await $.tool.call({ tool: PLAN, items: steps('Newer', 'Plan') } as never)
+  await $.session.start(start)
+  expect(await alt($)).toContain('now on "Newer"')
+})
+
+for (const [what, text] of [['cut short', '{"sessionId":"s1","plan":[{"con'], ['another chat', JSON.stringify({ ...saved, sessionId: 's2' })], ['odd', '{"sessionId":"s1","plan":[null,{"content":5}],"agents":"x"}']]) {
+  test(`a saved log that is ${what} is left alone`, async ($, on) => {
+    reopened(on, text!)
+    await $.session.start(start)
+    const said = await alt($)
+    expect(said).toContain('0 agents live')
+    expect(said).not.toContain('steps done')
+  })
+}
+
+test('Mastermind is a brain, and a referee and a judge look the part', async ($, on) => {
+  engine(on)
+  let n = 0
+  on('agent.spawn', () => ({ agentId: `r${++n}`, model: 'claude-haiku-5-5' }) as never)
+  const drawn = async () => {
+    const ui = await $.ui.mount(PANE)
+    const src = (await ui.findAll({ type: 'Svg' })).map((p: any) => String(p.props.source)).join('')
+    await ui.unmount()
+    return src
+  }
+  const BRAIN = 'M9 3.2C7.8 1.5', CAP = 'M3 6.2C3.1 2.9', WIG = 'M2.4 13.6c-1.8-.4'
+  await $.agent.spawn({ description: 'Adjust the hedge', prompt: 'x', subagentType: 'Explore' } as never)
+  const plain = await drawn()
+  expect(plain).toContain(BRAIN)
+  expect(plain).not.toContain(CAP)
+  expect(plain).not.toContain(WIG)
+  await $.agent.spawn({ description: 'Referee the print', prompt: 'x', subagentType: 'Explore' } as never)
+  await $.agent.spawn({ description: 'Pick a design', prompt: 'x', subagentType: 'design-judge' } as never)
+  const dressed = await drawn()
+  expect(dressed).toContain(CAP)
+  expect(dressed).toContain(WIG)
+})
+

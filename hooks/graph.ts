@@ -2,7 +2,7 @@ import type { Agent, Limit, Skill, Snapshot, Step } from '../types'
 import { agentEta, limitEta, limitName, planEta, span } from './eta'
 import { agentDoing, moodWord, ticker, topTools } from './fun'
 import type { Mood } from './fun'
-import { avatar, bubble, burst, icon, toolIcon, toolKind } from './icons'
+import { avatar, bubble, burst, icon, roleOf, toolIcon, toolKind } from './icons'
 import type { Face, Icon } from './icons'
 import { modelLook, money } from './models'
 import { SHADOW, badge, cut, esc, fit, isComic, modelBadge, panel, progressBar, shout, svg, wrap } from './theme'
@@ -260,7 +260,7 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
 
   // Avatar (comic), title and time.
   const look = modelLook(a.model)
-  if (comic) body += avatar(look?.color ?? 'var(--m-other)', x + 20, y + 21, face, 26)
+  if (comic) body += avatar(look?.color ?? 'var(--m-other)', x + 20, y + 17, face, 25, roleOf(a.description, a.type))
   const timeW = time.length * 6.4 + 6
   body += `<text x="${tx}" y="${y1}" class="h4">${esc(fit(shout(a.description || a.type), x + cw - 12 - timeW - tx, comic ? 8 : 7.3))}</text>`
   body += `<text x="${x + cw - 12}" y="${y1}" class="sm num end" style="fill:${eta && eta.left <= 0 ? 'var(--warn)' : 'var(--sec)'}">${esc(time)}</text>`
@@ -271,7 +271,7 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
     if (comic) {
       const by = y1 + 9
       const bh = lines.length * 16 + 10
-      body += bubble(tx - 2, by, x + cw - 10 - (tx - 2), bh, x + 30, y + 32)
+      body += bubble(tx - 2, by, x + cw - 10 - (tx - 2), bh, x + 30, y + 28)
       lines.forEach((l, i) => (body += `<text x="${tx + 8}" y="${by + 17 + i * 16}" class="sm">${esc(l)}</text>`))
       y1 = by + bh
     } else {
@@ -413,7 +413,7 @@ const crew = (s: Snapshot, W: number, y0: number) => {
     out += `<path class="line" d="M${x0} ${y} H${x1}"/>`
     let rx = x0
     if (comic) {
-      out += avatar(modelLook(r.id)!.color, x0 + 10, y + 17, r.main ? 'busy' : 'idle', 20)
+      out += avatar(modelLook(r.id)!.color, x0 + 10, y + 17, r.main ? 'busy' : 'idle', 20, r.main ? 'mastermind' : undefined)
       rx = x0 + 24
     }
     const b = modelBadge(r.id, rx, y + 8)
