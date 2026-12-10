@@ -3,7 +3,7 @@
 A live side pane for Claude Code that shows what your agents are doing, drawn as a comic.
 
 <p>
-  <img src="docs/chatter.svg" width="430" alt="Crew chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
+  <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
   <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
 </p>
 
@@ -12,10 +12,10 @@ A live side pane for Claude Code that shows what your agents are doing, drawn as
 ## What it shows
 
 - **Mission log:** the plan Claude is working through, with each agent under the step it was started for: its model, tokens, how full its context is, tool calls, errors and a rough time left. It comes back when you reopen a chat, with unfinished work shown as paused.
-- **Crew chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
+- **Team chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
 - **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. If you pay per request (an API key or a cloud provider), it shows the estimated cost instead.
 - **Background work:** commands, monitors and workflows running behind the chat.
-- **The crew:** which models did the work.
+- **The central casting:** which models did the work.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
 
 In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part. A working agent has a heartbeat: strong while it uses a tool, gentle while it thinks, flat when it has done nothing for three minutes. It also collects a coffee cup for every 40k tokens.
@@ -55,7 +55,7 @@ Then start a new chat. In a terminal session that is already open, `/reload-plug
 
 ## Your name
 
-The crew calls you "Inspector". To change it, set **Your name** in the mod's settings, or add this to `~/.claude/settings.json`:
+The team calls you "Inspector". To change it, set **Your name** in the mod's settings, or add this to `~/.claude/settings.json`:
 
 ```json
 "pluginConfigs": {

@@ -4,7 +4,7 @@ import type { Agent, Snapshot } from '../types'
 // reading. Every pick is stable for half a minute (by id and time), so the
 // lines change now and then, never on every redraw.
 
-/** What the crew calls the person in charge: in full, and to their face. */
+/** What the team calls the person in charge: in full, and to their face. */
 let name = 'Inspector'
 export const setPerson = (n: unknown) => {
   name = typeof n === 'string' && n.trim() ? n.replace(/\s+/g, ' ').trim().slice(0, 40) : 'Inspector'

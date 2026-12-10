@@ -13,7 +13,7 @@ import type { Pulse } from './vitals'
 // The pictures. A session is a header (title, model, mood, commentary, plan
 // progress, key figures, plan usage), its background work, and a body: the plan
 // as steps, each subagent a card under the step it was spawned in, each skill a
-// token, and the crew that did the work. Every part draws in both looks.
+// token, and the central casting: who did the work. Every part draws in both looks.
 
 export type { Picture }
 export { cut, esc }
@@ -399,8 +399,13 @@ const crew = (s: Snapshot, W: number, y0: number) => {
   let y = top + 26
   const total = byTokens ? 0 : list.reduce((n, r) => n + r.cost, 0)
   const allTokens = list.reduce((n, r) => n + r.tokens, 0)
-  let out = heading(x0, y, 'The crew', ` (${list.length})`, 'agent')
-  out += `<text x="${x1}" y="${y}" class="sec sm end num">${byTokens ? (allTokens ? esc(`${tokens(allTokens)} tokens`) : '') : total ? esc(`${money(total)} total`) : ''}</text>`
+  const title = 'The central casting'
+  const counter = ` (${list.length})`
+  let out = heading(x0, y, title, counter, 'agent')
+  // The total sits beside the heading only where both fit; the bar below says it too.
+  const totalText = byTokens ? (allTokens ? `${tokens(allTokens)} tokens` : '') : total ? `${money(total)} total` : ''
+  const headW = (comic ? 22 : 0) + shout(title).length * (comic ? 8.6 : 7.8) + counter.length * 6.6
+  if (totalText && x0 + headW + 12 + totalText.length * 6.4 <= x1) out += `<text x="${x1}" y="${y}" class="sec sm end num">${esc(totalText)}</text>`
   y += 17
   out += `<text x="${x0}" y="${y}" class="sec sm">${byTokens ? 'Who did the heavy lifting, by tokens.' : 'Who did the work, and who sent the bill.'}</text>`
   y += 12
@@ -577,7 +582,7 @@ export const tasksPicture = (s: Snapshot, now: number, W: number): Picture | nul
   let y = 28
   let out = heading(x0, y, 'Background', ` (${running.length} running)`, 'gear')
   y += 17
-  const quip = running.length ? (running.length > 2 ? 'A whole crew working while you chat.' : 'Ticking away while you chat.') : 'All done back here. Nothing left simmering.'
+  const quip = running.length ? (running.length > 2 ? 'A whole team working while you chat.' : 'Ticking away while you chat.') : 'All done back here. Nothing left simmering.'
   out += `<text x="${x0}" y="${y}" class="sec sm">${quip}</text>`
   y += 8
   for (const k of [...running, ...recent]) {

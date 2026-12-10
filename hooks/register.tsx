@@ -121,7 +121,7 @@ const stamp = (old: Step[], steps: Step[], t: number): Step[] =>
     return out
   })
 
-// One line of the crew's talk. Said twice in a row, it is kept once.
+// One line of the team's talk. Said twice in a row, it is kept once.
 let talkCount = 0
 const say = async ($: EngineInterface, kind: Talk['kind'], from: string, to: string, text: string, names: { fromName?: string; toName?: string } = {}) => {
   const words = gist(text)

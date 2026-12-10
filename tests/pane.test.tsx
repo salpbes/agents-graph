@@ -37,8 +37,8 @@ test('the pane draws the graph on desktop and a list on the terminal', async ($,
   expect(pics).toHaveLength(3)
   // The header names the plan's progress in its description for screen readers.
   expect(String(pics[0]?.props.alt ?? '')).toContain('1 of 2 steps done')
-  // The pictures carry the new look: the stat tiles and the crew.
-  expect(String(pics[1]?.props.source ?? '')).toMatch(/crew chatter/i)
+  // The pictures carry the new look: the chatter and the mission log.
+  expect(String(pics[1]?.props.source ?? '')).toMatch(/team chatter/i)
   expect(String(pics[2]?.props.source ?? '')).toMatch(/mission log/i)
   await desk.unmount()
 

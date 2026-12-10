@@ -6,7 +6,7 @@ import { modelLook } from './models'
 import { SHADOW, badge, cut, esc, fit, isComic, panel, shout, svg, wrap } from './theme'
 import type { Picture } from './theme'
 
-// Crew chatter: who gave whom a job, who said what, what was decided, who
+// Team chatter: who gave whom a job, who said what, what was decided, who
 // signed off. The words after each opener are real (a job's title, the first
 // sentence of a message or report); only the opener is the comic's.
 
@@ -73,7 +73,7 @@ export const talksPicture = (s: Snapshot, now: number, W: number): Picture | nul
   let y = 28
   let out =
     (comic ? toolIcon('chat', x0 + 8, y - 5, 15) : '') +
-    `<text x="${comic ? x0 + 22 : x0}" y="${y}" class="h4">${esc(shout('Crew chatter'))}<tspan class="cnt"> (last ${list.length})</tspan></text>`
+    `<text x="${comic ? x0 + 22 : x0}" y="${y}" class="h4">${esc(shout('Team chatter'))}<tspan class="cnt"> (last ${list.length})</tspan></text>`
   y += 14
   for (const t of list) {
     const isBoss = t.from === 'main'

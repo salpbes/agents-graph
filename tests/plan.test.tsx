@@ -91,7 +91,7 @@ test('agents are heard getting a job, talking and reporting back', async ($, on)
   expect(said).toContain('Find the login bug → Mastermind: Findings: The cookie expires too early.')
 })
 
-test('the crew uses the name you set', { options: { yourName: 'Captain Ada' } }, async ($, on) => {
+test('the team uses the name you set', { options: { yourName: 'Captain Ada' } }, async ($, on) => {
   engine(on)
   await $.prompt.submit(submit('Please fix the login page', 'composer'))
   const ui = await $.ui.mount(PANE)
