@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" width="900" alt="Agents graph: a live comic pane for Claude Code that shows what every agent is doing, right beside the chat. Shown with a frame of the pane: the session header, The central casting with tokens by model, and the Mission log with four working agents"></p>
+
 # Agents graph
 
 A live side pane for Claude Code that shows what your agents are doing, drawn as a comic.
