@@ -7,7 +7,7 @@ import type { Face, Icon } from './icons'
 import { modelLook, money } from './models'
 import { SHADOW, badge, cut, esc, fit, isComic, modelBadge, panel, progressBar, shout, svg, wrap } from './theme'
 import type { Picture } from './theme'
-import { cups, heartbeat } from './vitals'
+import { callsInLastMinute, cups, heartbeat } from './vitals'
 import type { Pulse } from './vitals'
 
 // The pictures. A session is a header (title, model, mood, commentary, plan
@@ -227,6 +227,21 @@ export const headerPicture = (s: Snapshot, now: number, W: number, isOwn: boolea
 // ---- agents ---------------------------------------------------------------------
 
 type CardOpts = { peers: Agent[]; plan: boolean }
+// A working agent's text changes length all the time, and a card that grew and
+// shrank with it moved everything under it. While it works, each text keeps
+// the most lines it has needed; the card fits itself again once it is done.
+const kept = new Map<string, number>()
+const keepLines = (a: Agent, part: string, n: number) => {
+  const key = `${a.id}:${part}`
+  if (!isLive(a)) {
+    kept.delete(key)
+    return n
+  }
+  const most = Math.max(n, kept.get(key) ?? 0)
+  kept.set(key, most)
+  return most
+}
+
 const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: Agent[], opts: CardOpts) => {
   const comic = isComic()
   const stalled = isStalled(a, now, all)
@@ -260,9 +275,10 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
   // What it says it is doing, in its own words (a speech bubble in comic).
   if (a.summary && isLive(a)) {
     const lines = wrap(a.summary, x + cw - 12 - tx - (comic ? 20 : 0), 2, 6.3)
+    const roomFor = keepLines(a, 'summary', lines.length)
     if (comic) {
       const by = y1 + 9
-      const bh = lines.length * 16 + 10
+      const bh = roomFor * 16 + 10
       body += bubble(tx - 2, by, x + cw - 10 - (tx - 2), bh, x + 30, y + 28)
       lines.forEach((l, i) => (body += `<text x="${tx + 8}" y="${by + 17 + i * 16}" class="sm">${esc(l)}</text>`))
       y1 = by + bh
@@ -271,6 +287,7 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
         y1 += 17
         body += `<text x="${tx}" y="${y1}">${esc(l)}</text>`
       }
+      y1 += (roomFor - lines.length) * 17
     }
   }
 
@@ -292,6 +309,7 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
     const more = i === said.length - 1 && tail.length > 5 ? `<tspan class="sec"> · ${esc(tail)}</tspan>` : ''
     body += `<text x="${lx + 18}" y="${y1}" class="sm"><tspan style="fill:${tone};font-weight:${comic ? 700 : 400}">${esc(l)}</tspan>${more}</text>`
   })
+  y1 += (keepLines(a, 'doing', said.length) - said.length) * 15
 
   // Model badge, then its health.
   y1 += comic ? 9 : 8
@@ -301,6 +319,7 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
   // clean its heartbeat, at the end of this one.
   const pulse: Pulse | null = stalled ? 'flat' : busy ? 'busy' : running || a.status === 'waiting' ? 'calm' : null
   const right = x + cw - 12
+  const how = { effort: a.effort, rate: callsInLastMinute(a.calledAt, now) }
   const hasRow = comic && pulse !== null
   const drunk = hasRow ? { out: '', w: 0 } : cups(a.tokens, right, y1 - 2, 54)
   const beatW = !comic && pulse && cw > 290 ? 44 : 0
@@ -318,11 +337,11 @@ const agentCard = (a: Agent, x: number, y: number, w: number, now: number, all: 
   const fx = lx + (mb.w ? mb.w + 8 : 0)
   body += `<text x="${fx}" y="${y1 + 13.5}" class="sec sm">${esc(fit(facts, x + cw - 12 - (aside ? aside + 10 : 0) - fx, 6.1))}</text>`
   body += drunk.out
-  if (beatW && pulse) body += heartbeat(pulse, right - beatW, y1 - 2, beatW)
+  if (beatW && pulse) body += heartbeat(pulse, right - beatW, y1 - 2, beatW, how)
   if (hasRow && pulse) {
     y1 += 26
     const w = Math.min(130, Math.round((right - lx) * 0.45))
-    body += heartbeat(pulse, lx, y1, w) + cups(a.tokens, right, y1 + 1, right - lx - w - 12).out
+    body += heartbeat(pulse, lx, y1, w, how) + cups(a.tokens, right, y1 + 1, right - lx - w - 12).out
   }
   const h = y1 + 27 - y
 
@@ -547,13 +566,12 @@ export const bodyPicture = (s: Snapshot, now: number, W: number, withCrew = true
   const rail = nodes.length > 1 ? `<path class="conn" d="M${RAIL} ${nodes[0]} V${nodes[nodes.length - 1]}"/>` : ''
   y += 4
   out = panel(6.5, 0.5, W - 13 - SHADOW(), y, 16) + rail + out
-  y += 10 + SHADOW()
-  if (withCrew) {
-    const c = crew(s, W, y - 6)
-    out += c.out
-    y = c.y
-  }
-  return svg(W, y, out)
+  y += 2 + SHADOW()
+  // The central casting comes first, and the log below it.
+  const c = withCrew ? crew(s, W, -5.5) : { out: '', y: 0 }
+  if (!c.out) return svg(W, y, out)
+  const below = c.y + 8
+  return svg(W, below + y, c.out + `<g transform="translate(0 ${below})">${out}</g>`)
 }
 
 export const describe = (s: Snapshot, now: number) => {

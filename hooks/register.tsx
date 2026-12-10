@@ -4,10 +4,12 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Agent, AgentStatus, BgTask, Limit, Self, Skill, Snapshot, Step, Talk } from '../types'
 import { setPerson, targetOf } from './fun'
 import { othersPicture } from './others'
+import { stack } from './stack'
 import { summaryText } from './summary'
 import { gist, talkLine, talksPicture } from './talk'
 import { bodyPicture, clock, cut, describe, headerPicture, isLive, isStalled, stateOf, tasksPicture, tokens } from './graph'
 import { backdrop, setLook, setTone } from './theme'
+import { setBeatClock } from './vitals'
 import type { Look, Tone } from './theme'
 
 // A live graph of this session's plan, subagents and skills, with the other
@@ -727,6 +729,7 @@ export const register: Register = (on, options) => {
         lastTool: e.tool,
         target: targetOf(e.tool, args),
         tools: { ...(a.tools ?? {}), [e.tool]: ((a.tools ?? {})[e.tool] ?? 0) + 1 },
+        calledAt: [...(a.calledAt ?? []).filter(at => t - at < 60_000), t].slice(-40),
       }))
     }
     let ran: Awaited<ReturnType<typeof next>>
@@ -771,6 +774,8 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
+    const drawnNow = await $.clock.now()
+    setBeatClock(drawnNow)
     const t = (await read($, now)) || (await $.clock.now())
     const mine = await snapshotOf($, t)
     mine.agents = await read($, agents)
@@ -802,8 +807,20 @@ export const register: Register = (on, options) => {
       const bg = tasksPicture(mine, t, W)
       const chatter = talksPicture(mine, t, W)
       const pic = (p: { svg: string; width: number; height: number }, key: string, alt: string) => (
-        <Svg key={key} source={p.svg} width={p.width} height={p.height} alt={alt} />
+        // No height: the app may draw a picture narrower than asked, to fit the pane,
+        // and with a fixed height it would leave empty bands above and below it.
+        <Svg key={key} source={p.svg} width={p.width} alt={alt} />
       )
+      // This session's panels, as one picture where they fit in one: the app
+      // leaves a wide gap between pictures.
+      const parts = [
+        { key: 'own-head', picture: headerPicture(mine, t, W, true), alt: describe(mine, t) },
+        ...(bg ? [{ key: 'own-tasks', picture: bg, alt: 'Background work of this session' }] : []),
+        ...(chatter ? [{ key: 'own-talks', picture: chatter, alt: (mine.talks ?? []).slice(-6).map(k => talkLine(k, mine.agents)).join('. ') }] : []),
+        { key: 'own-body', picture: bodyPicture(mine, t, W, true, peers), alt: 'Plan, subagents and skills of this session' },
+      ]
+      const joined = stack(parts)
+      const own = joined ? [{ key: 'own', ...joined }] : parts
       // The other sessions: one drawn panel, and a single row of buttons above it
       // that folds the list and opens a session by its number.
       const unfolded = await read($, showOthers)
@@ -834,10 +851,7 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
           ) : null}
-          {pic(headerPicture(mine, t, W, true), 'own-head', describe(mine, t))}
-          {bg ? pic(bg, 'own-tasks', 'Background work of this session') : null}
-          {chatter ? pic(chatter, 'own-talks', (mine.talks ?? []).slice(-6).map(k => talkLine(k, mine.agents)).join('. ')) : null}
-          {pic(bodyPicture(mine, t, W, true, peers), 'own-body', 'Plan, subagents and skills of this session')}
+          {own.map(part => pic(part.picture, part.key, part.alt))}
           {list.length ? (
             <Box key="others-bar" flexDirection="row" justifyContent="space-between" paddingX={1} paddingTop={1}>
               {control('others', unfolded ? '▾ Hide other sessions' : '▸ Show other sessions', false, () => void savePrefs($, { others: !unfolded }).catch(() => {}))}

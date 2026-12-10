@@ -34,12 +34,14 @@ test('the pane draws the graph on desktop and a list on the terminal', async ($,
 
   const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const pics = await desk.findAll({ type: 'Svg' })
-  expect(pics).toHaveLength(3)
-  // The header names the plan's progress in its description for screen readers.
+  // The header, the chatter and the mission log are one picture, with no gap between them.
+  expect(pics).toHaveLength(1)
+  // It names the plan's progress in its description for screen readers.
   expect(String(pics[0]?.props.alt ?? '')).toContain('1 of 2 steps done')
-  // The pictures carry the new look: the chatter and the mission log.
-  expect(String(pics[1]?.props.source ?? '')).toMatch(/team chatter/i)
-  expect(String(pics[2]?.props.source ?? '')).toMatch(/mission log/i)
+  const src = String(pics[0]?.props.source ?? '')
+  expect(src).toMatch(/team chatter/i)
+  expect(src).toMatch(/mission log/i)
+  expect(src.search(/team chatter/i)).toBeLessThan(src.search(/mission log/i))
   await desk.unmount()
 
   const term = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -183,3 +185,65 @@ test('each agent shows a heartbeat that fits its state, and its cups', async ($,
   expect(done.src).toContain('×23')
 })
 
+
+test('Team chatter keeps its height while talk comes in, and fits again once quiet', async ($, on) => {
+  let now = 50_000_000
+  let talks: object[] = []
+  on('clock.now', () => ({ value: now }))
+  on('state.get', { plugin: 'agents-graph', key: 'talks' } as never, () => ({ value: { value: { shape: 'talks-1', value: talks }, version: 1 } }) as never)
+  const say = (id: string, text: string) => ({ id, kind: 'report', from: 'a', to: 'main', text, at: now })
+  const height = async () => {
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const pic = (await ui.findAll({ type: 'Svg' })).find(p => String(p.props.alt).includes('→'))
+    await ui.unmount()
+    return Number(/^<svg[^>]* height="([\d.]+)"/.exec(String(pic?.props.source))?.[1])
+  }
+  const long = 'A long report that runs on and on about everything the agent read and found, line after line, so that its bubble needs several lines.'
+  talks = [1, 2, 3, 4, 5, 6].map(i => say(`t${i}`, i === 1 ? long : 'Done.'))
+  const tall = await height()
+  now += 2_000
+  talks = [...talks.slice(1), say('t7', 'Done.')]
+  expect(await height()).toBe(tall)
+  now += 31_000
+  expect(await height()).toBeLessThan(tall)
+})
+
+test("a working agent's card keeps its height as its text changes, and fits again once done", async ($, on) => {
+  const now = 60_000_000
+  let crew: object[] = []
+  on('clock.now', () => ({ value: now }))
+  on('state.get', { plugin: 'agents-graph', key: 'agents' } as never, () => ({ value: { value: { shape: 'agents-1', value: crew }, version: 1 } }) as never)
+  const agent = (summary: string, x: object = {}) => ({ id: 'k', description: 'Keep still', type: 'Explore', status: 'running', startedAt: now - 60_000, activeAt: now, model: 'claude-haiku-5-5', summary, ...x })
+  const height = async () => {
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const pic = (await ui.findAll({ type: 'Svg' })).find(p => String(p.props.alt).includes('Plan, subagents'))
+    await ui.unmount()
+    return Number(/^<svg[^>]* height="([\d.]+)"/.exec(String(pic?.props.source))?.[1])
+  }
+  crew = [agent('Reading every file in the folder one at a time and noting what each of them is for, before writing it all up.')]
+  const tall = await height()
+  crew = [agent('Reading.')]
+  expect(await height()).toBe(tall)
+  crew = [agent('Reading.', { status: 'completed', endedAt: now })]
+  expect(await height()).toBeLessThan(tall)
+})
+
+test('a heartbeat stands taller with more effort, and races when the agent makes many calls', async ($, on) => {
+  const now = 70_000_000
+  let crew: object[] = []
+  on('clock.now', () => ({ value: now }))
+  on('state.get', { plugin: 'agents-graph', key: 'agents' } as never, () => ({ value: { value: { shape: 'agents-1', value: crew }, version: 1 } }) as never)
+  const beat = async (effort: string, calls: number) => {
+    crew = [{ id: 'h', description: 'Pace', type: 'Explore', status: 'running', startedAt: now - 120_000, activeAt: now, model: 'claude-haiku-5-5', busy: 1, lastTool: 'Read', effort, calledAt: Array.from({ length: calls }, (_, i) => now - i * 2_000) }]
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const src = (await ui.findAll({ type: 'Svg' })).map(p => String(p.props.source)).join('')
+    await ui.unmount()
+    const trace = /class="pulse-busy" d="([^"]+)"/.exec(src)?.[1] ?? ''
+    const ys = [...trace.matchAll(/L[\d.]+ ([\d.]+)/g)].map(m => Number(m[1]))
+    return { height: Math.max(...ys) - Math.min(...ys), ms: Number(/ag-sweep-[\d-]+ (\d+)ms/.exec(src)?.[1]) }
+  }
+  const calm = await beat('low', 2)
+  const hard = await beat('max', 25)
+  expect(hard.height).toBeGreaterThan(calm.height)
+  expect(hard.ms).toBeLessThan(calm.ms)
+})

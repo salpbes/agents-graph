@@ -14,6 +14,8 @@ export type Agent = {
   tokens?: number
   /** Calls per tool name. */
   tools?: Record<string, number>
+  /** When its recent tool calls started: the last minute's, at most 40. */
+  calledAt?: number[]
   /** The tool it is running now. */
   lastTool?: string
   /** What that tool is at work on: a file's name, a search, a command's own description. */

@@ -121,8 +121,20 @@ export const talksPicture = (s: Snapshot, now: number, W: number): Picture | nul
     y += h + 6
   }
   y += 10
+  // Each bubble is as tall as its text, so a new message that pushes an old one
+  // out changes the panel's height and moves everything under it. While talk
+  // keeps coming the panel only grows; it fits itself again once it is quiet.
+  const last = list[list.length - 1]!.at
+  const key = `${s.sessionId}:${W}:${comic}`
+  const kept = held.get(key)
+  if (kept && now - last < QUIET_MS) y = Math.max(y, kept)
+  held.set(key, y)
   return svg(W, y + 2 + SHADOW(), panel(6.5, 0.5, W - 13 - SHADOW(), y, 16) + out)
 }
+
+/** How long talk must pause before the panel shrinks to fit again. */
+const QUIET_MS = 30_000
+const held = new Map<string, number>()
 
 /** One line for a surface without pictures. */
 export const talkLine = (t: Talk, agents: Agent[]) =>

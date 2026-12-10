@@ -11,7 +11,7 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 **Why:** when Claude hands work to several agents at once, the chat shows little of who is doing what, which model is burning tokens, or how close you are to your plan limits. This pane puts all of that beside the chat, and makes it fun to watch.
 
 <p>
-  <img src="docs/team-in-action.gif" width="440" alt="Recording of the Mission log: four robot agents on Haiku, Sonnet, Opus and Fable, with heartbeats, each saying which file it is reading; one finishes with Shipped it; The central casting below shows tokens by model">
+  <img src="docs/team-in-action.gif" width="440" alt="Recording of the pane: The central casting on top shows tokens by model; below it the Mission log, with four robot agents on Haiku, Sonnet, Opus and Fable, each with a heartbeat monitor and the file it is reading; one finishes with Shipped it">
   <img src="docs/header.gif" width="440" alt="Recording of the pane's header: the plan bar fills as steps are checked off, the speech bubble shows what Claude is doing, with context, agents, model and plan usage below">
 </p>
 
@@ -23,10 +23,10 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 - **Team chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
 - **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. If you pay per request (an API key or a cloud provider), it shows the estimated cost instead.
 - **Background work:** commands, monitors and workflows running behind the chat.
-- **The central casting:** which models did the work.
+- **The central casting:** which models did the work, at the top of the panel.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
 
-In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part. A working agent has a heartbeat: strong while it uses a tool, gentle while it thinks, flat when it has done nothing for three minutes. It also collects a coffee cup for every 40k tokens.
+In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part. A working agent has a heartbeat monitor, with a glow sweeping along its trace: bright while it uses a tool, soft while it thinks, a fading flat line when it has done nothing for three minutes. Its beats stand taller the higher its effort setting, and the sweep speeds up with the tool calls it made in the last minute. It also collects a coffee cup for every 40k tokens.
 
 Switches at the top of the pane change the look (**Comic** or **Clean**) and the colours (**Auto**, **Light** or **Dark**). Time estimates are guesses based on finished steps and agents.
 
