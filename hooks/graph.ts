@@ -168,7 +168,7 @@ export const headerPicture = (s: Snapshot, now: number, W: number, isOwn: boolea
       y += 56
     }
     // Key figures; two to a row when narrow; with an icon each in comic.
-    const crew = s.agents.length ? `${live} live of ${s.agents.length}` : 'Flying solo'
+    const crew = s.agents.length ? `${live}/${s.agents.length} live` : 'Flying solo'
     const hot = s.contextPercent >= 80
     const running = (s.tasks ?? []).filter(k => k.status === 'running').length
     const pairs: [string, string, Parameters<typeof toolIcon>[0], boolean?][] = [

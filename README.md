@@ -11,11 +11,11 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 **Why:** when Claude hands work to several agents at once, the chat shows little of who is doing what, which model is burning tokens, or how close you are to your plan limits. This pane puts all of that beside the chat, and makes it fun to watch.
 
 <p>
-  <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
-  <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
+  <img src="docs/team-in-action.gif" width="440" alt="Recording of the Mission log: four robot agents on Haiku, Sonnet, Opus and Fable, with heartbeats, each saying which file it is reading; one finishes with Shipped it; The central casting below shows tokens by model">
+  <img src="docs/header.gif" width="440" alt="Recording of the pane's header: the plan bar fills as steps are checked off, the speech bubble shows what Claude is doing, with context, agents, model and plan usage below">
 </p>
 
-<sub>Illustrations: drawn by the pane's own code, with made-up data.</sub>
+<sub>Recorded in the Claude desktop app.</sub>
 
 ## What it shows
 
@@ -29,6 +29,13 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 In the Comic look everyone has a face: Mastermind (the main conversation) is a brain, agents are robots in their model's colour, and an agent whose task or type says "referee" or "judge" dresses for the part. A working agent has a heartbeat: strong while it uses a tool, gentle while it thinks, flat when it has done nothing for three minutes. It also collects a coffee cup for every 40k tokens.
 
 Switches at the top of the pane change the look (**Comic** or **Clean**) and the colours (**Auto**, **Light** or **Dark**). Time estimates are guesses based on finished steps and agents.
+
+<p>
+  <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
+  <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
+</p>
+
+<sub>Illustrations: drawn by the pane's own code, with made-up data.</sub>
 
 ## Install
 
