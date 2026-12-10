@@ -2,12 +2,20 @@
 
 A live side pane for Claude Code that shows what your agents are doing, drawn as a comic.
 
+```
+claude plugin install agents-graph --marketplace salpbes/agents-graph
+```
+
+Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on Windows only.
+
+**Why:** when Claude hands work to several agents at once, the chat shows little of who is doing what, which model is burning tokens, or how close you are to your plan limits. This pane puts all of that beside the chat, and makes it fun to watch.
+
 <p>
   <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
   <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
 </p>
 
-<sub>The pictures use made-up data.</sub>
+<sub>Illustrations: drawn by the pane's own code, with made-up data.</sub>
 
 ## What it shows
 
@@ -73,6 +81,25 @@ The mod is one hooks module (`hooks/register.tsx` and the files it imports), all
 - writes one small file per session to `~/.claude/mods-data/agents-graph/sessions/`, reads the other sessions' files from there, and keeps your look and colour choices in `~/.claude/mods-data/agents-graph/prefs.json`;
 - draws the pane, shows a notification when another session needs you, and adds the `/agents-graph` command.
 
+It writes nothing else: no settings, instructions, build or start-up files.
+
+### What each hook does
+
+Every hook only watches. Each one passes the event on to Claude Code unchanged, so it never decides, blocks, approves or alters anything.
+
+| Hook | When it runs | What it does |
+|---|---|---|
+| `session.start`, `session.end` | A session opens or closes | Adds `/agents-graph`, opens the pane, brings back the session's log; saves the session's file |
+| `prompt.submit` | You send a message | Notes the new request, so an old plan is put aside |
+| `turn.start`, `turn.complete`, `turn.abort` | Claude starts or ends a reply | Tracks whether Claude is working, and checks off a finished step |
+| `session.append` (responses) | Claude writes a reply | Reads plan updates as soon as they are written |
+| `tool.call` | Any tool is used | Records what each agent is doing, plans, skills and background commands |
+| `agent.spawn` | An agent starts | Adds its card; reads the result only |
+| `classic.Stop` | A reply ends | Checks which background tasks are still running |
+| `classic.PermissionRequest`, `classic.Elicitation` | Claude asks you something | Marks the session as waiting for you |
+| `ui.render` (Spinner) | The "working" word is drawn | Reads the word to show it in the pane; the spinner is left as it is |
+| `ui.render` (Pane), `command.run` | The pane is drawn, or you run `/agents-graph` | Draws the pane, and replies with the text summary |
+
 ## Privacy
 
 The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
@@ -81,6 +108,7 @@ The mod makes no network requests of its own. It asks Claude Code which kind of 
 
 - It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows only.
 - The drawn pane needs the Claude desktop app. The terminal shows a plain text list. The mobile app does not show the pane (tried through Remote Control), but it does show the text summary that `/agents-graph` replies with.
+- It is not in Anthropic's plugin directory, which takes mods only from Verified company accounts. Install it from GitHub as above.
 - The plan comes from the desktop app's task list, or from `TodoWrite`. Other task lists are not read.
 
 ## Development
