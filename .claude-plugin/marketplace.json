@@ -1,11 +1,14 @@
 {
   "name": "agents-graph",
-  "owner": { "name": "salpbes" },
+  "owner": {
+    "name": "salpbes"
+  },
   "plugins": [
     {
       "name": "agents-graph",
       "source": "./",
       "description": "A comic-style live pane of what your Claude Code agents are doing"
     }
-  ]
+  ],
+  "description": "Agents graph: a comic-style live pane for Claude Code that shows what your agents are doing"
 }

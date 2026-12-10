@@ -79,29 +79,6 @@ const home = async ($: EngineInterface) => {
 // Why sharing last failed, shown dim in the pane; '' when it works.
 let problem = ''
 
-// The 3D view: a localhost server in the plugin's viewer folder, one for all sessions.
-const VIEW_PORT = 47321
-const VIEW_URL = `http://localhost:${VIEW_PORT}/`
-let serverUp = false
-const open3d = async ($: EngineInterface) => {
-  if (!serverUp) {
-    serverUp = true
-    const argv = ['node', `${$.plugin.root}/viewer/server.mjs`, await sharedDir($), String(VIEW_PORT)]
-    // The child lives while this loop reads it; a copy that finds the port taken exits at once.
-    void (async () => {
-      try {
-        for await (const _ of $.process.spawn({ argv })) void _
-      } finally {
-        serverUp = false
-      }
-    })().catch(() => {})
-    await $.clock.sleep(700)
-  }
-  const os = (await $.env.get('OS')) ?? ''
-  const argv = os === 'Windows_NT' ? ['cmd', '/c', 'start', '', VIEW_URL] : (await $.env.get('XDG_SESSION_TYPE')) ? ['xdg-open', VIEW_URL] : ['open', VIEW_URL]
-  await $.process.run(argv)
-}
-
 const isStatus = (v: unknown): v is Step['status'] => v === 'pending' || v === 'in_progress' || v === 'completed'
 
 // Strips what the app wraps around a prompt (reminders, notices) before it names a session.
@@ -509,10 +486,6 @@ export const register: Register = (on, options) => {
   setPerson(options.yourName)
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'agents-graph', description: 'Show what your agents are doing: the pane, and a short summary' })
-    // The 3D view is an extra: without its folder there is no command for it.
-    if (await $.fs.exists(`${$.plugin.root}/viewer/server.mjs`).catch(() => false)) {
-      await $.command.register({ name: 'agents-3d', description: 'Open the 3D view of your agents in the browser' })
-    }
     try {
       const sessionId = await $.session.id()
       await update($, self, me => ({ ...me, sessionId }))
@@ -524,11 +497,6 @@ export const register: Register = (on, options) => {
     void $.ui.open({ id: PANE, title: TITLE }).catch(() => {})
     $.clock.every(1000, () => void tick($).catch(() => {}))
     return next(e)
-  })
-
-  on('command.run', { command: 'agents-3d' }, async $ => {
-    await open3d($)
-    return { text: `3D view opened at ${VIEW_URL}` }
   })
 
   on('command.run', { command: 'agents-graph' }, async $ => {

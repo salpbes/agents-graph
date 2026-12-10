@@ -63,6 +63,16 @@ The crew calls you "Inspector". To change it, set **Your name** in the mod's set
 }
 ```
 
+## What it runs
+
+The mod is one hooks module (`hooks/register.tsx` and the files it imports), all readable TypeScript. It starts no programs, runs no scripts and makes no network requests. While a session runs, it:
+
+- listens to Claude Code's own events in that session: plans, tool calls, agents starting and finishing, messages between them, and the end of each turn;
+- asks Claude Code for the session's model, context size, plan-usage limits, cost estimate and the kind of sign-in;
+- reads the chat titles Claude Code keeps under `~/.claude/projects/`;
+- writes one small file per session to `~/.claude/mods-data/agents-graph/sessions/`, reads the other sessions' files from there, and keeps your look and colour choices in `~/.claude/mods-data/agents-graph/prefs.json`;
+- draws the pane, shows a notification when another session needs you, and adds the `/agents-graph` command.
+
 ## Privacy
 
 The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
@@ -70,7 +80,7 @@ The mod makes no network requests of its own. It asks Claude Code which kind of 
 ## Good to know
 
 - It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows only.
-- The drawn pane needs the Claude desktop app. The terminal shows a plain text list. The mobile app does not show the pane (tried through Remote Control); there, `/agents-graph` is meant to give you the text summary in its reply.
+- The drawn pane needs the Claude desktop app. The terminal shows a plain text list. The mobile app does not show the pane (tried through Remote Control), but it does show the text summary that `/agents-graph` replies with.
 - The plan comes from the desktop app's task list, or from `TodoWrite`. Other task lists are not read.
 
 ## Development
