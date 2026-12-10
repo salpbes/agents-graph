@@ -34,7 +34,7 @@ Switches at the top of the pane change the look (**Comic** or **Clean**) and the
 
 <p>
   <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
-  <img src="docs/log.svg" width="430" alt="Mission log: plan steps with robot agents under them, each saying what it is working on">
+  <img src="docs/log.svg" width="430" alt="The central casting on top, showing tokens by model; below it the Mission log: plan steps with robot agents under them, each saying what it is working on, with a heartbeat monitor whose glow sweeps along the trace">
 </p>
 
 <sub>Illustrations: drawn by the pane's own code, with made-up data.</sub>
