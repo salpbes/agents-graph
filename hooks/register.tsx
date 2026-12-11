@@ -1,13 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, AgentStatus, BgTask, Limit, Self, Skill, Snapshot, Step, Talk, Memo } from '../types'
+import type { Agent, AgentStatus, BgTask, Blooper, Limit, Memo, Self, SetFile, Skill, Snapshot, Step, Talk } from '../types'
 import { setPerson, targetOf } from './fun'
 import { othersPicture } from './others'
 import { stack } from './stack'
 import { summaryText } from './summary'
 import { gist, talkLine, talksPicture } from './talk'
 import { memoLine, memoryNote, memosPicture, readNote } from './memory'
+import { setLine, setRowPicture, whyOf } from './set'
 import { bodyPicture, clock, cut, describe, headerPicture, isLive, isStalled, stateOf, tasksPicture, tokens } from './graph'
 import { backdrop, setLook, setTone } from './theme'
 import { setBeatClock } from './vitals'
@@ -41,6 +42,8 @@ const limits = atom({ plugin: 'agents-graph', key: 'limits' } as const, [] as Li
 const tasks = atom({ plugin: 'agents-graph', key: 'tasks' } as const, [] as BgTask[], { shape: 'tasks-1' })
 const talks = atom({ plugin: 'agents-graph', key: 'talks' } as const, [] as Talk[], { shape: 'talks-1' })
 const memos = atom({ plugin: 'agents-graph', key: 'memos' } as const, [] as Memo[], { shape: 'memos-1' })
+const files = atom({ plugin: 'agents-graph', key: 'files' } as const, [] as SetFile[], { shape: 'files-1' })
+const bloopers = atom({ plugin: 'agents-graph', key: 'bloopers' } as const, [] as Blooper[], { shape: 'bloopers-1' })
 const lookAtom = atom({ plugin: 'agents-graph', key: 'look' } as const, 'comic')
 const showOthers = atom({ plugin: 'agents-graph', key: 'showOthers' } as const, true)
 const inTurn = atom({ plugin: 'agents-graph', key: 'inTurn' } as const, false)
@@ -140,6 +143,38 @@ const say = async ($: EngineInterface, kind: Talk['kind'], from: string, to: str
     }),
   )
 }
+
+// On set: the files the crew changed. A path inside the project's folder is
+// kept relative to it.
+let projectDir = ''
+const EDIT_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']
+const relative = (path: string) => {
+  const p = path.replace(/\\/g, '/')
+  const home = projectDir.replace(/\\/g, '/').replace(/\/$/, '')
+  return home && p.toLowerCase().startsWith(home.toLowerCase() + '/') ? p.slice(home.length + 1) : p
+}
+const onSet = async ($: EngineInterface, path: string, isNew: boolean, by: string, at: number) => {
+  const rel = relative(path)
+  await update($, files, list => {
+    const before = list.find(f => f.path === rel)
+    const file: SetFile = {
+      path: rel,
+      edits: (before?.edits ?? 0) + 1,
+      ...(before?.isNew || (!before && isNew) ? { isNew: true } : {}),
+      by: [...(before?.by ?? []).filter(b => b !== by), by].slice(-4),
+      at,
+    }
+    return [...list.filter(f => f.path !== rel), file].slice(-40)
+  })
+}
+
+// Bloopers: what went wrong, in a line each.
+let blooperCount = 0
+const blooper = async ($: EngineInterface, b: Omit<Blooper, 'id'>) => {
+  await update($, bloopers, list => [...list, { id: `${b.at}-${++blooperCount}`, ...b }].slice(-20))
+}
+// A refusal from these is part of how they work, not a blooper.
+const QUIET_DENY = ['AskUserQuestion', 'ExitPlanMode', 'EnterPlanMode']
 
 // A note Claude wrote to its memory: what the file says at the top, read after
 // the write; where it cannot be read, what the call itself wrote.
@@ -368,6 +403,8 @@ const snapshotOf = async ($: EngineInterface, t: number): Promise<Snapshot> => {
     tasks: (await read($, tasks)).slice(-15),
     talks: (await read($, talks)).slice(-8),
     memos: (await read($, memos)).slice(-12),
+    files: (await read($, files)).slice(-40),
+    bloopers: (await read($, bloopers)).slice(-20),
     isPaused: !(await read($, inTurn)) && !(await read($, agents)).some(isLive),
     updatedAt: t,
   }
@@ -394,7 +431,7 @@ const publish = async ($: EngineInterface, t: number, isEnded = false) => {
 // the log goes on from there. What was running then is not running now.
 const restore = async ($: EngineInterface, sessionId: string) => {
   // A reload of the mod keeps the state, which is newer than the file.
-  if ((await read($, turnAt)) > 0 || (await read($, plan)).length || (await read($, agents)).length || (await read($, talks)).length || (await read($, memos)).length) return
+  if ((await read($, turnAt)) > 0 || (await read($, plan)).length || (await read($, agents)).length || (await read($, talks)).length || (await read($, memos)).length || (await read($, files)).length) return
   const file = `${await sharedDir($)}/${sessionId}.json`
   if (!(await $.fs.exists(file))) return
   const snap = JSON.parse(await $.fs.read(file)) as Partial<Snapshot> | null
@@ -413,6 +450,10 @@ const restore = async ($: EngineInterface, sessionId: string) => {
   if (used.length) await update($, skills, () => used.map(k => (k.status === 'active' ? { ...k, status: 'used' as const } : k)))
   if (said.length) await update($, talks, () => said)
   if (notes.length) await update($, memos, () => notes)
+  const touched = listOf(snap.files, k => typeof k.path === 'string' && typeof k.edits === 'number' && Array.isArray(k.by))
+  const flops = listOf(snap.bloopers, k => typeof k.id === 'string' && typeof k.why === 'string' && typeof k.at === 'number')
+  if (touched.length) await update($, files, () => touched)
+  if (flops.length) await update($, bloopers, () => flops)
   if (jobs.length) await update($, tasks, () => jobs.map(k => (k.status === 'running' ? { ...k, status: 'stopped' as const, endedAt } : k)))
   if (typeof snap.turnAt === 'number') await update($, turnAt, () => snap.turnAt!)
 }
@@ -513,6 +554,7 @@ const tick = async ($: EngineInterface) => {
 export const register: Register = (on, options) => {
   setPerson(options.yourName)
   on('session.start', async ($, e, next) => {
+    projectDir = (e as { cwd?: string }).cwd ?? projectDir
     await $.command.register({ name: 'agents-graph', description: 'Show what your agents are doing: the pane, and a short summary' })
     try {
       const sessionId = await $.session.id()
@@ -644,6 +686,10 @@ export const register: Register = (on, options) => {
       const status: AgentStatus = e.reason === 'answer' ? 'completed' : e.reason === 'aborted' ? 'killed' : 'failed'
       const who = (await read($, agents)).find(a => a.id === e.agentId)
       await patch($, e.agentId, a => ({ ...a, status, endedAt: t, busy: 0 }))
+      if (status === 'failed') {
+        const err = (e as { error?: unknown }).error
+        await quiet(blooper($, { kind: 'crash', by: e.agentId, tool: 'Agent', why: typeof err === 'string' && err ? whyOf(err, false) : 'An error ended its run.', at: t }))
+      }
       // Its report, and with it the end of the talk.
       if (who) {
         const kind = status === 'completed' ? 'report' : status === 'killed' ? 'stop' : 'fail'
@@ -746,6 +792,10 @@ export const register: Register = (on, options) => {
       if (typeof first === 'string') await say($, 'ask', e.agentId ?? 'main', 'you', first)
     }
     const note = WRITE_TOOLS.includes(e.tool) ? memoryNote(args.file_path) : null
+    const filePath = typeof args.file_path === 'string' ? args.file_path : typeof args.notebook_path === 'string' ? args.notebook_path : ''
+    const setPath = EDIT_TOOLS.includes(e.tool) && filePath && !note ? filePath : ''
+    const wasThere = setPath && e.tool === 'Write' ? await $.fs.exists(setPath).catch(() => true) : true
+    if (setPath && !projectDir) projectDir = (await $.process.hookEnv().catch(() => ({}) as Record<string, string | undefined>)).CLAUDE_PROJECT_DIR ?? ''
     const existed = note ? await $.fs.exists(String(args.file_path)).catch(() => false) : false
     const counted = !!e.agentId && !INTERNAL_TOOLS.includes(e.tool)
     if (counted) {
@@ -771,6 +821,14 @@ export const register: Register = (on, options) => {
     }
     try {
       const t = await $.clock.now()
+      const failed = (ran as { isError?: boolean }).isError === true
+      const refused = 'deny' in ran && typeof ran.deny === 'string' && !QUIET_DENY.includes(e.tool) && !INTERNAL_TOOLS.includes(e.tool)
+      if (setPath && !failed && !('deny' in ran && ran.deny)) await quiet(onSet($, setPath, !wasThere, e.agentId ?? 'main', t))
+      if (failed || refused) {
+        const said = refused ? String((ran as { deny: string }).deny) : String((ran as { text?: unknown }).text ?? '')
+        const miss = failed && EDIT_TOOLS.includes(e.tool) && /not found|string to replace|no match|has been modified|read it first/i.test(said)
+        await quiet(blooper($, { kind: refused ? 'cut' : miss ? 'miss' : 'flop', by: e.agentId ?? 'main', tool: e.tool, target: targetOf(e.tool, args) || cut(typeof args.command === 'string' ? args.command : '', 50) || undefined, why: whyOf(said, refused), at: t }))
+      }
       if (note && !(ran as { isError?: boolean }).isError && !('deny' in ran && ran.deny)) await quiet(saveNote($, note, String(args.file_path), args, existed, t, e.agentId))
       if (counted && (ran as { isError?: boolean }).isError === true) {
         await patch($, e.agentId!, a => ({ ...a, errors: (a.errors ?? 0) + 1 }))
@@ -836,6 +894,7 @@ export const register: Register = (on, options) => {
       const bg = tasksPicture(mine, t, W)
       const chatter = talksPicture(mine, t, W)
       const notes = memosPicture(mine, t, W)
+      const onSetRow = setRowPicture(mine, t, W)
       const pic = (p: { svg: string; width: number; height: number }, key: string, alt: string) => (
         // No height: the app may draw a picture narrower than asked, to fit the pane,
         // and with a fixed height it would leave empty bands above and below it.
@@ -848,6 +907,7 @@ export const register: Register = (on, options) => {
         ...(bg ? [{ key: 'own-tasks', picture: bg, alt: 'Background work of this session' }] : []),
         ...(chatter ? [{ key: 'own-talks', picture: chatter, alt: (mine.talks ?? []).slice(-6).map(k => talkLine(k, mine.agents)).join('. ') }] : []),
         ...(notes ? [{ key: 'own-memos', picture: notes, alt: (mine.memos ?? []).map(memoLine).join('. ') }] : []),
+        ...(onSetRow ? [{ key: 'own-set', picture: onSetRow, alt: setLine(mine) }] : []),
         { key: 'own-body', picture: bodyPicture(mine, t, W, true, peers), alt: 'Plan, subagents and skills of this session' },
       ]
       const joined = stack(parts)
@@ -946,6 +1006,7 @@ export const register: Register = (on, options) => {
             {talkLine(k, mine.agents)}
           </Text>
         ))}
+        {setLine(mine) ? <Text dimColor>{setLine(mine)}</Text> : null}
         {[...(mine.memos ?? [])].sort((x, y) => y.at - x.at).slice(0, 3).map(m => (
           <Text key={`m-${m.id}`} dimColor>
             {memoLine(m)}

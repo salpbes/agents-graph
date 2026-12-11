@@ -37,6 +37,32 @@ export type Agent = {
 }
 
 /** One exchange: a job given, a message, a report, a decision. `main` is the conversation itself, `you` the person. */
+/** A file the crew changed in this chat. */
+export type SetFile = {
+  /** Relative to the project's folder where it is inside it, with forward slashes. */
+  path: string
+  edits: number
+  /** Created in this chat. */
+  isNew?: boolean
+  /** Who changed it, 'main' for the main conversation, latest last. */
+  by: string[]
+  at: number
+}
+
+/** Something that went wrong: a failed call, a refused one, or an agent that crashed. */
+export type Blooper = {
+  id: string
+  kind: 'flop' | 'miss' | 'cut' | 'crash'
+  /** 'main', or the agent's id. */
+  by: string
+  tool: string
+  /** What it was called on: a file name, a command's description. */
+  target?: string
+  /** Why, in a line. */
+  why: string
+  at: number
+}
+
 /** A note Claude saved to its memory during this chat. */
 export type Memo = {
   /** The note's file name, without .md. */
@@ -129,6 +155,8 @@ export type Snapshot = {
   tasks?: BgTask[]
   talks?: Talk[]
   memos?: Memo[]
+  files?: SetFile[]
+  bloopers?: Blooper[]
   /** No turn and no agent runs: a step still in progress is paused, not under way. */
   isPaused?: boolean
   updatedAt: number
@@ -159,6 +187,8 @@ declare module 'claude-code' {
       tasks: Shaped<BgTask[]>
       talks: Shaped<Talk[]>
       memos: Shaped<Memo[]>
+      files: Shaped<SetFile[]>
+      bloopers: Shaped<Blooper[]>
       /** The pane's look: 'comic' or 'clean'. */
       look: string
       /** Its colours: 'auto' (the system's), 'light' or 'dark'. */

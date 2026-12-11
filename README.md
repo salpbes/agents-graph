@@ -25,6 +25,7 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 - **Team chatter:** who gave whom a job, messages between agents, reports, decisions, and questions for you. The bold opening words are jokes; what follows comes from the real message, report or job title. Lines about crashes, stops and new plans are worded by the pane.
 - **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. If you pay per request (an API key or a cloud provider), it shows the estimated cost instead.
 - **Next blockbuster film's scenario:** the notes Claude saved to its memory during the chat, for later conversations: what each is about (you, how to work, the project, or where to look), its one-line description, and whether it was saved or updated. It appears only once Claude saves one.
+- **On set** and **Bloopers**, side by side: the files Claude and its agents created or changed in the chat (who edited each, how often, and which are new), and what went wrong (failed commands, edits that didn't apply, calls you refused, agents that crashed), each with the first line of its error. Each appears only once it has something to show; alone, it takes the full width.
 - **Background work:** commands, monitors and workflows running behind the chat.
 - **The central casting:** which models did the work, at the top of the panel.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
@@ -88,6 +89,7 @@ The mod is one hooks module (`hooks/register.tsx` and the files it imports), all
 - listens to Claude Code's own events in that session: plans, tool calls, agents starting and finishing, messages between them, and the end of each turn;
 - asks Claude Code for the session's model, context size, plan-usage limits, cost estimate and the kind of sign-in;
 - reads the chat titles Claude Code keeps under `~/.claude/projects/`, and, right after Claude writes or edits a memory note there, the top of that note (its name, kind and description);
+- checks whether a file already exists just before Claude writes it, to mark new files, and reads the project's folder from the session, to show paths relative to it;
 - writes one small file per session to `~/.claude/mods-data/agents-graph/sessions/`, reads the other sessions' files from there, and keeps your look and colour choices in `~/.claude/mods-data/agents-graph/prefs.json`;
 - draws the pane, shows a notification when another session needs you, and adds the `/agents-graph` command.
 
@@ -103,7 +105,7 @@ Every hook only watches. Each one passes the event on to Claude Code unchanged, 
 | `prompt.submit` | You send a message | Notes the new request, so an old plan is put aside |
 | `turn.start`, `turn.complete`, `turn.abort` | Claude starts or ends a reply | Tracks whether Claude is working, and checks off a finished step |
 | `session.append` (responses) | Claude writes a reply | Reads plan updates as soon as they are written |
-| `tool.call` | Any tool is used | Records what each agent is doing, plans, skills, background commands and memory notes saved |
+| `tool.call` | Any tool is used | Records what each agent is doing, plans, skills, background commands, memory notes saved, files changed and failed or refused calls |
 | `agent.spawn` | An agent starts | Adds its card; reads the result only |
 | `classic.Stop` | A reply ends | Checks which background tasks are still running |
 | `classic.PermissionRequest`, `classic.Elicitation` | Claude asks you something | Marks the session as waiting for you |
@@ -112,7 +114,7 @@ Every hook only watches. Each one passes the event on to Claude Code unchanged, 
 
 ## Privacy
 
-The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports, and the names and descriptions of memory notes saved in the chat. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
+The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports, the names and descriptions of memory notes saved in the chat, the paths of files changed, and the first line of each error (with long folder paths shortened). These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
 
 ## Good to know
 

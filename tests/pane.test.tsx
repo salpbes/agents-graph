@@ -276,3 +276,49 @@ test('a note Claude saves to its memory shows in the pane, with its kind and des
   expect(String(pic?.props.alt ?? '')).toContain('Saved: The user wants tabs, never spaces')
   await desk.unmount()
 })
+
+test('On set lists the files changed and Bloopers what failed, side by side; alone, either takes the full width', async ($, on) => {
+  let src = ''
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'agents-graph' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('clock.now', () => ({ value: 3_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.id', () => ({ value: 'test-session' }))
+  on('fs.exists', () => ({ value: false }) as never)
+  on('tool.call', (_, e) => {
+    const call = e as unknown as { tool: string; command?: string }
+    if (call.tool === 'Bash' && call.command === 'npm test') return { result: {}, text: 'Exit code 1\n3 tests failed in hud.test.ts', isError: true } as never
+    if (call.tool === 'Bash') return { deny: "The user doesn't want to proceed with this tool use." } as never
+    return { result: {} }
+  })
+  const draw = async () => {
+    const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    src = (await desk.findAll({ type: 'Svg' })).map(p => String(p.props.source)).join('')
+    await desk.unmount()
+  }
+
+  await $.session.start({ cwd: 'C:\\code\\app', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: 'C:\\code\\app\\src\\ui\\hud.ts', content: 'x' } as never)
+  await $.tool.call({ tool: 'Edit', file_path: 'C:\\code\\app\\src\\ui\\hud.ts', old_string: 'x', new_string: 'y' } as never)
+  await draw()
+  // Alone: the full width, with the folder beside the name.
+  expect(src).toMatch(/on set/i)
+  expect(src).toContain('(1 file, 1 new)')
+  expect(src).toContain('hud.ts')
+  expect(src).toContain('src/ui/')
+  expect(src).toContain('×2')
+  expect(src).not.toMatch(/bloopers/i)
+
+  await $.tool.call({ tool: 'Bash', command: 'npm test', description: 'Run the tests' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'git push --force', description: 'Force push' } as never)
+  await draw()
+  // Together: one row, each half its own panel.
+  expect(src).toMatch(/bloopers/i)
+  expect(src).toContain('(2)')
+  expect(src).toContain('Exit code 1: 3 tests')
+  expect(src).toContain('hud.test.ts')
+  expect(src).toContain('You said no')
+  expect(src).toMatch(/flop/i)
+  expect(src).toMatch(/cut!/i)
+})
