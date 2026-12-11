@@ -37,6 +37,20 @@ export type Agent = {
 }
 
 /** One exchange: a job given, a message, a report, a decision. `main` is the conversation itself, `you` the person. */
+/** A note Claude saved to its memory during this chat. */
+export type Memo = {
+  /** The note's file name, without .md. */
+  id: string
+  name: string
+  description: string
+  /** What the note is about, as its front matter says. */
+  kind?: 'user' | 'feedback' | 'project' | 'reference'
+  action: 'saved' | 'updated'
+  at: number
+  /** The agent that wrote it; absent for the main conversation. */
+  by?: string
+}
+
 export type Talk = {
   id: string
   at: number
@@ -114,6 +128,7 @@ export type Snapshot = {
   isMetered?: boolean
   tasks?: BgTask[]
   talks?: Talk[]
+  memos?: Memo[]
   /** No turn and no agent runs: a step still in progress is paused, not under way. */
   isPaused?: boolean
   updatedAt: number
@@ -143,6 +158,7 @@ declare module 'claude-code' {
       limits: Shaped<Limit[]>
       tasks: Shaped<BgTask[]>
       talks: Shaped<Talk[]>
+      memos: Shaped<Memo[]>
       /** The pane's look: 'comic' or 'clean'. */
       look: string
       /** Its colours: 'auto' (the system's), 'light' or 'dark'. */

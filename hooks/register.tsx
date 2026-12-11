@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, AgentStatus, BgTask, Limit, Self, Skill, Snapshot, Step, Talk } from '../types'
+import type { Agent, AgentStatus, BgTask, Limit, Self, Skill, Snapshot, Step, Talk, Memo } from '../types'
 import { setPerson, targetOf } from './fun'
 import { othersPicture } from './others'
 import { stack } from './stack'
 import { summaryText } from './summary'
 import { gist, talkLine, talksPicture } from './talk'
+import { memoLine, memoryNote, memosPicture, readNote } from './memory'
 import { bodyPicture, clock, cut, describe, headerPicture, isLive, isStalled, stateOf, tasksPicture, tokens } from './graph'
 import { backdrop, setLook, setTone } from './theme'
 import { setBeatClock } from './vitals'
@@ -39,6 +40,7 @@ const isMetered = atom({ plugin: 'agents-graph', key: 'isMetered' } as const, fa
 const limits = atom({ plugin: 'agents-graph', key: 'limits' } as const, [] as Limit[], { shape: 'limits-1' })
 const tasks = atom({ plugin: 'agents-graph', key: 'tasks' } as const, [] as BgTask[], { shape: 'tasks-1' })
 const talks = atom({ plugin: 'agents-graph', key: 'talks' } as const, [] as Talk[], { shape: 'talks-1' })
+const memos = atom({ plugin: 'agents-graph', key: 'memos' } as const, [] as Memo[], { shape: 'memos-1' })
 const lookAtom = atom({ plugin: 'agents-graph', key: 'look' } as const, 'comic')
 const showOthers = atom({ plugin: 'agents-graph', key: 'showOthers' } as const, true)
 const inTurn = atom({ plugin: 'agents-graph', key: 'inTurn' } as const, false)
@@ -137,6 +139,27 @@ const say = async ($: EngineInterface, kind: Talk['kind'], from: string, to: str
       return [...list, { id, at, kind, from, to, text: words, ...names }].slice(-TALKS_MAX)
     }),
   )
+}
+
+// A note Claude wrote to its memory: what the file says at the top, read after
+// the write; where it cannot be read, what the call itself wrote.
+const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit']
+const saveNote = async ($: EngineInterface, id: string, path: string, args: Record<string, unknown>, existed: boolean, at: number, by?: string) => {
+  const text = await $.fs.read(path).catch(() => (typeof args.content === 'string' ? args.content : ''))
+  const said = readNote(text)
+  await update($, memos, list => {
+    const before = list.find(m => m.id === id)
+    const memo: Memo = {
+      id,
+      name: said.name || before?.name || id,
+      description: said.description || before?.description || '',
+      ...(said.kind ?? before?.kind ? { kind: said.kind ?? before?.kind } : {}),
+      action: before?.action === 'saved' || !existed ? 'saved' : 'updated',
+      at,
+      ...(by ? { by } : {}),
+    }
+    return [...list.filter(m => m.id !== id), memo].slice(-30)
+  })
 }
 
 // A plan call counts once, whichever event brings it first: the model's response
@@ -344,6 +367,7 @@ const snapshotOf = async ($: EngineInterface, t: number): Promise<Snapshot> => {
     isMetered: await read($, isMetered),
     tasks: (await read($, tasks)).slice(-15),
     talks: (await read($, talks)).slice(-8),
+    memos: (await read($, memos)).slice(-12),
     isPaused: !(await read($, inTurn)) && !(await read($, agents)).some(isLive),
     updatedAt: t,
   }
@@ -370,7 +394,7 @@ const publish = async ($: EngineInterface, t: number, isEnded = false) => {
 // the log goes on from there. What was running then is not running now.
 const restore = async ($: EngineInterface, sessionId: string) => {
   // A reload of the mod keeps the state, which is newer than the file.
-  if ((await read($, turnAt)) > 0 || (await read($, plan)).length || (await read($, agents)).length || (await read($, talks)).length) return
+  if ((await read($, turnAt)) > 0 || (await read($, plan)).length || (await read($, agents)).length || (await read($, talks)).length || (await read($, memos)).length) return
   const file = `${await sharedDir($)}/${sessionId}.json`
   if (!(await $.fs.exists(file))) return
   const snap = JSON.parse(await $.fs.read(file)) as Partial<Snapshot> | null
@@ -382,11 +406,13 @@ const restore = async ($: EngineInterface, sessionId: string) => {
   const crew = listOf(snap.agents, a => typeof a.id === 'string' && typeof a.description === 'string' && typeof a.startedAt === 'number')
   const used = listOf(snap.skills, k => typeof k.id === 'string' && typeof k.name === 'string')
   const said = listOf(snap.talks, k => typeof k.id === 'string' && typeof k.text === 'string' && typeof k.at === 'number')
+  const notes = listOf(snap.memos, k => typeof k.id === 'string' && typeof k.at === 'number')
   const jobs = listOf(snap.tasks, k => typeof k.id === 'string' && typeof k.description === 'string' && typeof k.startedAt === 'number')
   if (steps.length) await update($, plan, () => steps)
   if (crew.length) await update($, agents, () => crew.map(a => (isLive(a) ? { ...a, status: 'killed' as const, endedAt, busy: 0 } : a)))
   if (used.length) await update($, skills, () => used.map(k => (k.status === 'active' ? { ...k, status: 'used' as const } : k)))
   if (said.length) await update($, talks, () => said)
+  if (notes.length) await update($, memos, () => notes)
   if (jobs.length) await update($, tasks, () => jobs.map(k => (k.status === 'running' ? { ...k, status: 'stopped' as const, endedAt } : k)))
   if (typeof snap.turnAt === 'number') await update($, turnAt, () => snap.turnAt!)
 }
@@ -719,6 +745,8 @@ export const register: Register = (on, options) => {
       const first = (args.questions as { question?: unknown }[] | undefined)?.[0]?.question
       if (typeof first === 'string') await say($, 'ask', e.agentId ?? 'main', 'you', first)
     }
+    const note = WRITE_TOOLS.includes(e.tool) ? memoryNote(args.file_path) : null
+    const existed = note ? await $.fs.exists(String(args.file_path)).catch(() => false) : false
     const counted = !!e.agentId && !INTERNAL_TOOLS.includes(e.tool)
     if (counted) {
       const t = await $.clock.now()
@@ -743,6 +771,7 @@ export const register: Register = (on, options) => {
     }
     try {
       const t = await $.clock.now()
+      if (note && !(ran as { isError?: boolean }).isError && !('deny' in ran && ran.deny)) await quiet(saveNote($, note, String(args.file_path), args, existed, t, e.agentId))
       if (counted && (ran as { isError?: boolean }).isError === true) {
         await patch($, e.agentId!, a => ({ ...a, errors: (a.errors ?? 0) + 1 }))
       }
@@ -806,6 +835,7 @@ export const register: Register = (on, options) => {
       const peers = [...mine.agents, ...list.flatMap(o => o.agents)]
       const bg = tasksPicture(mine, t, W)
       const chatter = talksPicture(mine, t, W)
+      const notes = memosPicture(mine, t, W)
       const pic = (p: { svg: string; width: number; height: number }, key: string, alt: string) => (
         // No height: the app may draw a picture narrower than asked, to fit the pane,
         // and with a fixed height it would leave empty bands above and below it.
@@ -817,6 +847,7 @@ export const register: Register = (on, options) => {
         { key: 'own-head', picture: headerPicture(mine, t, W, true), alt: describe(mine, t) },
         ...(bg ? [{ key: 'own-tasks', picture: bg, alt: 'Background work of this session' }] : []),
         ...(chatter ? [{ key: 'own-talks', picture: chatter, alt: (mine.talks ?? []).slice(-6).map(k => talkLine(k, mine.agents)).join('. ') }] : []),
+        ...(notes ? [{ key: 'own-memos', picture: notes, alt: (mine.memos ?? []).map(memoLine).join('. ') }] : []),
         { key: 'own-body', picture: bodyPicture(mine, t, W, true, peers), alt: 'Plan, subagents and skills of this session' },
       ]
       const joined = stack(parts)
@@ -913,6 +944,11 @@ export const register: Register = (on, options) => {
         {(mine.talks ?? []).slice(-4).map(k => (
           <Text key={`k-${k.id}`} dimColor>
             {talkLine(k, mine.agents)}
+          </Text>
+        ))}
+        {[...(mine.memos ?? [])].sort((x, y) => y.at - x.at).slice(0, 3).map(m => (
+          <Text key={`m-${m.id}`} dimColor>
+            {memoLine(m)}
           </Text>
         ))}
         {list.map(o => (

@@ -247,3 +247,32 @@ test('a heartbeat stands taller with more effort, and races when the agent makes
   expect(hard.height).toBeGreaterThan(calm.height)
   expect(hard.ms).toBeLessThan(calm.ms)
 })
+
+test('a note Claude saves to its memory shows in the pane, with its kind and description', async ($, on) => {
+  const path = 'C:\\Users\\someone\\.claude\\projects\\C--code-app\\memory\\tabs-not-spaces.md'
+  const note = '---\nname: tabs-not-spaces\ndescription: The user wants tabs, never spaces\nmetadata:\n  type: feedback\n---\n\nUse tabs.'
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'agents-graph' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {} }))
+  on('clock.now', () => ({ value: 2_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.id', () => ({ value: 'test-session' }))
+  on('fs.exists', (_, e) => ({ value: !String((e as { path?: string }).path ?? '').endsWith('tabs-not-spaces.md') }) as never)
+  on('fs.read', (_, e) => ({ value: String((e as { path?: string }).path ?? '').endsWith('tabs-not-spaces.md') ? note : '' }) as never)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // The index of the notes is not a note itself.
+  await $.tool.call({ tool: 'Write', file_path: path.replace('tabs-not-spaces', 'MEMORY'), content: '- [Tabs](tabs-not-spaces.md)' } as never)
+  await $.tool.call({ tool: 'Write', file_path: path, content: note } as never)
+
+  const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const pic = (await desk.findAll({ type: 'Svg' }))[0]
+  const src = String(pic?.props.source ?? '')
+  expect(src).toMatch(/next blockbuster film's scenario/i)
+  expect(src).toContain('The user wants tabs, never spaces')
+  expect(src).toMatch(/how to work/i)
+  expect(src).toContain('(1 this chat')
+  expect(String(pic?.props.alt ?? '')).toContain('Saved: The user wants tabs, never spaces')
+  await desk.unmount()
+})
