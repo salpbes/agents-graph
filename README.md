@@ -8,7 +8,7 @@ A live side pane for Claude Code that shows what your agents are doing, drawn as
 claude plugin install agents-graph --marketplace salpbes/agents-graph
 ```
 
-Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on Windows only.
+Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on Windows, and installed and run on macOS.
 
 **Why:** when Claude hands work to several agents at once, the chat shows little of who is doing what, which model is burning tokens, or how close you are to your plan limits. This pane puts all of that beside the chat, and makes it fun to watch.
 
@@ -43,7 +43,7 @@ Switches at the top of the pane change the look (**Comic** or **Clean**) and the
 
 ## Install
 
-In the Claude desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `salpbes/agents-graph`, then **Add plugin**.
+In the Claude desktop app: click **+** next to the prompt box, then **Plugins**, **Manage plugins**, **Add**, **Add marketplace**, **Add from a repository**, and enter `salpbes/agents-graph`. Then add the plugin and restart the app.
 
 At the prompt of a Claude Code terminal session:
 
@@ -118,7 +118,7 @@ The mod makes no network requests of its own. It asks Claude Code which kind of 
 
 ## Good to know
 
-- It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows only.
+- It needs a recent Claude Code version with support for mods (hooks modules), which is an early feature and may change. Built and tested with 2.1.337, on Windows; it also runs on macOS.
 - The drawn pane needs the Claude desktop app. The terminal shows a plain text list. The mobile app does not show the pane (tried through Remote Control), but it does show the text summary that `/agents-graph` replies with.
 - It is not in Anthropic's plugin directory, which takes mods only from Verified company accounts. Install it from GitHub as above.
 - The plan comes from the desktop app's task list, or from `TodoWrite`. Other task lists are not read.
