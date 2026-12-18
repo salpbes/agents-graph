@@ -322,3 +322,53 @@ test('On set lists the files changed and Bloopers what failed, side by side; alo
   expect(src).toMatch(/flop/i)
   expect(src).toMatch(/cut!/i)
 })
+
+test('milestones from Claude, from a release and from the command show in the Shooting schedule, kept per project', async ($, on) => {
+  const disk = new Map<string, string>()
+  const pathOf = (e: unknown) => String((e as { path?: string }).path ?? '')
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'agents-graph' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__agents-graph__milestone' } }) as never)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('clock.now', () => ({ value: 4_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.id', () => ({ value: 'test-session' }))
+  on('env.get', (_, e) => ({ value: (e as { name?: string }).name === 'HOME' ? '/home/someone' : undefined }) as never)
+  on('fs.exists', (_, e) => ({ value: disk.has(pathOf(e)) }) as never)
+  on('fs.read', (_, e) => ({ value: disk.get(pathOf(e)) ?? '' }) as never)
+  on('fs.write', (_, e) => (disk.set(pathOf(e), String((e as { text?: string; content?: string }).text ?? (e as { content?: string }).content ?? '')), { value: undefined }) as never)
+  on('tool.call', () => ({ result: {} }))
+  const draw = async () => {
+    const desk = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const src = (await desk.findAll({ type: 'Svg' })).map(p => String(p.props.source)).join('')
+    await desk.unmount()
+    return src
+  }
+
+  // A worktree's schedule is its main project's.
+  await $.session.start({ cwd: '/code/app/.claude/worktrees/feat-1', surface: 'desktop', isInteractive: true })
+  expect(await draw()).not.toMatch(/shooting schedule/i)
+
+  const said = await $.tool.call({ tool: 'mcp__agents-graph__milestone', title: 'Pictures get no fixed height', why: 'The app draws them narrower than asked.', kind: 'decision' } as never)
+  expect(JSON.stringify(said)).toContain('Recorded milestone 1 for app')
+  await $.tool.call({ tool: 'Bash', command: 'gh release create v0.2.0 --title "Shooting schedule"', description: 'Release' } as never)
+  const typed = await $.command.run({ command: 'agents-graph', args: 'milestone Private by default - Nothing gets published' } as never)
+  expect(JSON.stringify(typed)).toContain('Milestone 3 recorded')
+
+  const src = await draw()
+  expect(src).toMatch(/shooting schedule/i)
+  expect(src).toContain('(3)')
+  expect(src).toContain('Pictures get no fixed height')
+  expect(src).toContain('The app draws them narrower than asked.')
+  expect(src).toContain('v0.2.0')
+  expect(src).toMatch(/premiere/i)
+  expect(src).toMatch(/director&#39;s call|director's call/i)
+  expect(src).toContain('Private by default')
+  expect(src).toContain('Nothing gets published')
+
+  // Kept in one private file per project, outside the project folder.
+  const files = [...disk.keys()].filter(k => k.replace(/\\/g, '/').includes('/mods-data/agents-graph/projects/'))
+  expect(files.map(k => k.replace(/\\/g, '/').split('/').pop())).toEqual(['-code-app.json'])
+  expect(files[0]!.replace(/\\/g, '/')).toContain('/home/someone/.claude/')
+  expect(JSON.parse(disk.get(files[0]!)!).milestones.length).toBe(3)
+})

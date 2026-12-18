@@ -63,6 +63,36 @@ export type Blooper = {
   at: number
 }
 
+/** A moment critical for the project's design: a decision, a change of course, or a release. */
+export type Milestone = {
+  id: string
+  kind: 'decision' | 'change' | 'release'
+  title: string
+  /** Why it was decided, for whoever builds on it later. */
+  why: string
+  /** Who made the call: the person's name, 'Mastermind', or an agent's description. */
+  by: string
+  at: number
+  sessionId?: string
+}
+
+/** When one session of the project was at work, and its agents. */
+export type WorkSpan = {
+  sessionId: string
+  title: string
+  model?: string
+  start: number
+  end: number
+  agents: { model?: string; start: number; end: number }[]
+}
+
+/** A project's milestones and work spans, kept privately in mods-data. */
+export type ProjectLog = {
+  project: string
+  milestones: Milestone[]
+  spans: WorkSpan[]
+}
+
 /** A note Claude saved to its memory during this chat. */
 export type Memo = {
   /** The note's file name, without .md. */
@@ -189,6 +219,8 @@ declare module 'claude-code' {
       memos: Shaped<Memo[]>
       files: Shaped<SetFile[]>
       bloopers: Shaped<Blooper[]>
+      /** This project's milestones and work spans, as last read from its file. */
+      schedule: Shaped<ProjectLog | null>
       /** The pane's look: 'comic' or 'clean'. */
       look: string
       /** Its colours: 'auto' (the system's), 'light' or 'dark'. */

@@ -26,6 +26,7 @@ Unofficial and not affiliated with Anthropic. Free and MIT-licensed. Tested on W
 - **Plan usage:** your 5-hour and weekly limits, when they reset, and whether you are on pace to run out. If you pay per request (an API key or a cloud provider), it shows the estimated cost instead.
 - **Next blockbuster film's scenario:** the notes Claude saved to its memory during the chat, for later conversations: what each is about (you, how to work, the project, or where to look), its one-line description, and whether it was saved or updated. It appears only once Claude saves one.
 - **On set** and **Bloopers**, side by side: the files Claude and its agents created or changed in the chat (who edited each, how often, and which are new), and what went wrong (failed commands, edits that didn't apply, calls you refused, agents that crashed), each with the first line of its error. Each appears only once it has something to show; alone, it takes the full width.
+- **Shooting schedule:** the moments that shaped the project's design, over a Gantt chart of when its recent sessions and their agents were at work. There are three kinds: **Director's call** (a design decision), **Plot twist** (a change of course) and **Premiere** (a release). Each keeps why it was decided and who made the call. Claude records a milestone with the mod's `milestone` tool when a design decision is made; a `git tag` or `gh release create` is recorded as a release; and you can add one yourself with `/agents-graph milestone Title - why`. The schedule is kept per project folder across sessions (a worktree counts as its project), and appears once the project has its first milestone.
 - **Background work:** commands, monitors and workflows running behind the chat.
 - **The central casting:** which models did the work, at the top of the panel.
 - **Other sessions:** every other running session that has the mod, and which of them need you. You also get a notification when one starts waiting.
@@ -37,6 +38,10 @@ Switches at the top of the pane change the look (**Comic** or **Clean**) and the
 <p>
   <img src="docs/chatter.svg" width="430" alt="Team chatter: the Inspector gives Mastermind a quest, Mastermind hands out a job, agents talk and report back, all in speech bubbles">
   <img src="docs/log.svg" width="430" alt="The central casting on top, showing tokens by model; below it the Mission log: plan steps with robot agents under them, each saying what it is working on, with a heartbeat monitor whose glow sweeps along the trace">
+</p>
+
+<p>
+  <img src="docs/schedule.svg" width="430" alt="Shooting schedule: numbered starbursts for six milestones over a Gantt chart of six sessions, with thin bars for their agents and a red line for now; below, the newest milestones: a Director's call, two Premieres and a Plot twist, each with why and who made the call">
 </p>
 
 <sub>Illustrations: drawn by the pane's own code, with made-up data.</sub>
@@ -59,7 +64,7 @@ From a shell:
 claude plugin install agents-graph --marketplace salpbes/agents-graph
 ```
 
-The pane opens by itself when a session starts. `/agents-graph` brings it back, and replies with a short text summary: the current step, running agents, plan usage and your other sessions.
+The pane opens by itself when a session starts. `/agents-graph` brings it back, and replies with a short text summary: the current step, running agents, plan usage, your other sessions and the latest milestone. `/agents-graph milestone Title - why` records a milestone for the project.
 
 ## Updating
 
@@ -91,30 +96,32 @@ The mod is one hooks module (`hooks/register.tsx` and the files it imports), all
 - reads the chat titles Claude Code keeps under `~/.claude/projects/`, and, right after Claude writes or edits a memory note there, the top of that note (its name, kind and description);
 - checks whether a file already exists just before Claude writes it, to mark new files, and reads the project's folder from the session, to show paths relative to it;
 - writes one small file per session to `~/.claude/mods-data/agents-graph/sessions/`, reads the other sessions' files from there, and keeps your look and colour choices in `~/.claude/mods-data/agents-graph/prefs.json`;
-- draws the pane, shows a notification when another session needs you, and adds the `/agents-graph` command.
+- keeps each project's milestones, and when its sessions worked, in one file per project folder in `~/.claude/mods-data/agents-graph/projects/`, only once the project has a milestone;
+- draws the pane, shows a notification when another session needs you, and adds the `/agents-graph` command and a `milestone` tool Claude can call.
 
 It writes nothing else: no settings, instructions, build or start-up files.
 
 ### What each hook does
 
-Every hook only watches. Each one passes the event on to Claude Code unchanged, so it never decides, blocks, approves or alters anything.
+Every hook only watches. Each one passes the event on to Claude Code unchanged, so it never decides, blocks, approves or alters anything. The one exception is the mod's own `milestone` tool: its hook answers the call by saving the milestone.
 
 | Hook | When it runs | What it does |
 |---|---|---|
-| `session.start`, `session.end` | A session opens or closes | Adds `/agents-graph`, opens the pane, brings back the session's log; saves the session's file |
+| `session.start`, `session.end` | A session opens or closes | Adds `/agents-graph` and the `milestone` tool, opens the pane, brings back the session's log; saves the session's file |
 | `prompt.submit` | You send a message | Notes the new request, so an old plan is put aside |
 | `turn.start`, `turn.complete`, `turn.abort` | Claude starts or ends a reply | Tracks whether Claude is working, and checks off a finished step |
 | `session.append` (responses) | Claude writes a reply | Reads plan updates as soon as they are written |
-| `tool.call` | Any tool is used | Records what each agent is doing, plans, skills, background commands, memory notes saved, files changed and failed or refused calls |
+| `tool.call` | Any tool is used | Records what each agent is doing, plans, skills, background commands, memory notes saved, files changed, failed or refused calls, and releases made with `git tag` or `gh release create` |
+| `tool.call` (`milestone`) | Claude calls the mod's `milestone` tool | Saves the milestone to the project's file and answers the call |
 | `agent.spawn` | An agent starts | Adds its card; reads the result only |
 | `classic.Stop` | A reply ends | Checks which background tasks are still running |
 | `classic.PermissionRequest`, `classic.Elicitation` | Claude asks you something | Marks the session as waiting for you |
 | `ui.render` (Spinner) | The "working" word is drawn | Reads the word to show it in the pane; the spinner is left as it is |
-| `ui.render` (Pane), `command.run` | The pane is drawn, or you run `/agents-graph` | Draws the pane, and replies with the text summary |
+| `ui.render` (Pane), `command.run` | The pane is drawn, or you run `/agents-graph` | Draws the pane, and replies with the text summary; with `milestone`, saves your milestone |
 
 ## Privacy
 
-The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports, the names and descriptions of memory notes saved in the chat, the paths of files changed, and the first line of each error (with long folder paths shortened). These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
+The mod makes no network requests of its own. It asks Claude Code which kind of sign-in you use (a subscription or an API key, for example), only to decide whether to show costs. So that sessions can show each other, and bring their log back after a restart, each one writes a small file to `~/.claude/mods-data/agents-graph/` on your computer. It holds the session's title, plan and agents, plus short excerpts of your requests and the agents' messages and reports, the names and descriptions of memory notes saved in the chat, the paths of files changed, and the first line of each error (with long folder paths shortened). A project with milestones also gets a file there, under `projects/`, named after its folder's path: the milestones (title, why, who made the call), and each session's title, model and working times. Nothing is written into the project itself, so milestones are never committed or published with your code. These files are not encrypted and are not deleted automatically; you can delete the folder at any time.
 
 ## Good to know
 

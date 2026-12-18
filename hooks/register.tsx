@@ -1,14 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Agent, AgentStatus, BgTask, Blooper, Limit, Memo, Self, SetFile, Skill, Snapshot, Step, Talk } from '../types'
-import { setPerson, targetOf } from './fun'
+import type { Agent, AgentStatus, BgTask, Blooper, Limit, Memo, Milestone, ProjectLog, Self, SetFile, Skill, Snapshot, Step, Talk, WorkSpan } from '../types'
+import { person, setPerson, targetOf } from './fun'
 import { othersPicture } from './others'
 import { stack } from './stack'
 import { summaryText } from './summary'
 import { gist, talkLine, talksPicture } from './talk'
 import { memoLine, memoryNote, memosPicture, readNote } from './memory'
 import { setLine, setRowPicture, whyOf } from './set'
+import { addMilestone, asLog, emptyLog, isKind, mainProject, parseMilestoneArgs, projectName, releaseOf, scheduleLine, schedulePicture, slugOf, upsertSpan } from './milestones'
 import { bodyPicture, clock, cut, describe, headerPicture, isLive, isStalled, stateOf, tasksPicture, tokens } from './graph'
 import { backdrop, setLook, setTone } from './theme'
 import { setBeatClock } from './vitals'
@@ -50,6 +51,7 @@ const inTurn = atom({ plugin: 'agents-graph', key: 'inTurn' } as const, false)
 const parked = atom({ plugin: 'agents-graph', key: 'parked' } as const, [] as Step[], { shape: 'parked-1' })
 const toneAtom = atom({ plugin: 'agents-graph', key: 'tone' } as const, 'auto')
 const now = atom({ plugin: 'agents-graph', key: 'now' } as const, 0)
+const schedule = atom({ plugin: 'agents-graph', key: 'schedule' } as const, null as ProjectLog | null, { shape: 'schedule-1' })
 
 const PLAN_TOOL: string = 'mcp__ccd_turn__update_plan'
 const WRAP_TOOL: string = 'mcp__ccd_turn__wrap_up'
@@ -63,6 +65,8 @@ const SKILLS_MAX = 40
 const TASKS_MAX = 30
 const TALKS_MAX = 40
 const SHELL_TOOLS = ['Bash', 'PowerShell']
+const MILESTONE_TOOL = 'mcp__agents-graph__milestone'
+const SPAN_EVERY_MS = 30_000
 
 let spinnerText = ''
 
@@ -546,7 +550,85 @@ const tick = async ($: EngineInterface) => {
     (await read($, plan)).some(st => st.status === 'in_progress') ||
     (await read($, tasks)).some(k => k.status === 'running') ||
     (await read($, others)).some(o => stateOf(o, t) !== 'idle')
+  // This session's own work, not the other sessions', extends its span.
+  const working =
+    (await read($, agents)).some(isLive) ||
+    !!(await read($, activity)) ||
+    (await read($, plan)).some(st => st.status === 'in_progress') ||
+    (await read($, tasks)).some(k => k.status === 'running')
+  if (working) await quiet(writeSpan($, t))
+  else if (t - logReadAt > SPAN_EVERY_MS) {
+    logReadAt = t
+    await quiet(loadLog($))
+  }
   if (live || t - (await read($, now)) > 15_000) await update($, now, () => t)
+}
+let logReadAt = 0
+
+// ---- milestones ---------------------------------------------------------------
+
+// Each project keeps its milestones and work spans in one private file, shared
+// by all its sessions: read again every half minute, written read-modify-write.
+const logFile = async ($: EngineInterface) => {
+  if (!projectDir) projectDir = (await $.process.hookEnv().catch(() => ({}) as Record<string, string | undefined>)).CLAUDE_PROJECT_DIR ?? ''
+  return projectDir ? `${await home($)}/.claude/mods-data/${PLUGIN}/projects/${slugOf(mainProject(projectDir))}.json` : ''
+}
+const readLog = async ($: EngineInterface): Promise<ProjectLog | null> => {
+  const file = await logFile($)
+  if (!file) return null
+  const name = projectName(mainProject(projectDir))
+  if (!(await $.fs.exists(file))) return emptyLog(name)
+  return asLog(JSON.parse(await $.fs.read(file)), name)
+}
+const changeLog = async ($: EngineInterface, change: (log: ProjectLog) => ProjectLog) => {
+  const file = await logFile($)
+  const was = await readLog($)
+  if (!file || !was) throw new Error('no project folder')
+  const log = change(was)
+  await $.fs.write(file, JSON.stringify(log))
+  await update($, schedule, () => log)
+  return log
+}
+const loadLog = async ($: EngineInterface) => {
+  const log = await readLog($)
+  if (JSON.stringify(log) !== JSON.stringify(await read($, schedule))) await update($, schedule, () => log)
+}
+const byOf = async ($: EngineInterface, agentId: string | undefined) =>
+  agentId ? (await read($, agents)).find(a => a.id === agentId)?.description || 'an agent' : 'Mastermind'
+const recordMilestone = async ($: EngineInterface, m: Omit<Milestone, 'id' | 'at' | 'sessionId'>) => {
+  const t = await $.clock.now()
+  const sessionId = (await read($, self)).sessionId
+  const span = await spanOf($, t)
+  return changeLog($, log => {
+    const marked = addMilestone(log, { ...m, id: `${t.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, at: t, ...(sessionId ? { sessionId } : {}) })
+    return span ? upsertSpan(marked, span) : marked
+  })
+}
+let sessionStart = 0
+let spanAt = 0
+/** This session's span so far, or null before it has an id. */
+const spanOf = async ($: EngineInterface, t: number): Promise<WorkSpan | null> => {
+  const me = await read($, self)
+  if (!me.sessionId) return null
+  const main = await read($, model)
+  return {
+    sessionId: me.sessionId,
+    title: me.title || me.topic,
+    ...(main ? { model: main } : {}),
+    start: sessionStart || t,
+    end: t,
+    agents: (await read($, agents)).map(a => ({ ...(a.model ? { model: a.model } : {}), start: a.startedAt, end: a.endedAt ?? t })),
+  }
+}
+// Work is logged only for a project with a milestone: the schedule starts with
+// the first one, and folders nobody marks get no file.
+const writeSpan = async ($: EngineInterface, t: number) => {
+  if (t - spanAt < SPAN_EVERY_MS) return
+  spanAt = t
+  const log = await readLog($)
+  if (!log?.milestones.length) return loadLog($)
+  const span = await spanOf($, t)
+  if (span) await changeLog($, l => upsertSpan(l, span))
 }
 
 // ---- hooks ------------------------------------------------------------------
@@ -556,6 +638,28 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     projectDir = (e as { cwd?: string }).cwd ?? projectDir
     await $.command.register({ name: 'agents-graph', description: 'Show what your agents are doing: the pane, and a short summary' })
+    sessionStart = await $.clock.now()
+    await quiet(
+      $.tool.register({
+        name: 'milestone',
+        description:
+          "Records a milestone critical to this project's design in the Agents pane's schedule, kept privately per project folder. " +
+          'Call it when a design decision is made or confirmed that later work must respect (kind "decision"), when the work changes course (kind "change"), ' +
+          'or for a release the shell did not make with git tag or gh release (kind "release"). Not for routine steps or small fixes. ' +
+          'Give a short title and why, in a sentence, so someone building on it later understands the reason.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'What was decided or released, in a few words.' },
+            why: { type: 'string', description: 'Why, in one or two sentences.' },
+            kind: { type: 'string', enum: ['decision', 'change', 'release'] },
+          },
+          required: ['title', 'why', 'kind'],
+        },
+        isDeferred: false,
+      }),
+    )
+    await quiet(loadLog($))
     try {
       const sessionId = await $.session.id()
       await update($, self, me => ({ ...me, sessionId }))
@@ -569,11 +673,37 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'agents-graph' }, async $ => {
+  on('tool.call', { tool: MILESTONE_TOOL }, async ($, e) => {
+    const args = e as unknown as Record<string, unknown>
+    const title = typeof args.title === 'string' ? cut(args.title.trim(), 120) : ''
+    if (!title) return { result: 'Nothing recorded: the milestone needs a title.', isError: true }
+    const kind = isKind(args.kind) ? args.kind : 'decision'
+    const why = typeof args.why === 'string' ? cut(args.why.trim(), 300) : ''
+    try {
+      const log = await recordMilestone($, { kind, title, why, by: await byOf($, e.agentId) })
+      return { result: `Recorded milestone ${log.milestones.length} for ${log.project}: ${title}` }
+    } catch (err) {
+      return { result: `Not recorded: ${err instanceof Error ? err.message : String(err)}`, isError: true }
+    }
+  })
+
+  on('command.run', { command: 'agents-graph' }, async ($, e) => {
+    const asked = parseMilestoneArgs(e.args)
+    if (asked) {
+      try {
+        const log = await recordMilestone($, { kind: 'decision', title: asked.title, why: asked.why, by: person() })
+        await quiet($.ui.open({ id: PANE, title: TITLE, focus: true }))
+        return { text: `Milestone ${log.milestones.length} recorded for ${log.project}: ${asked.title}` }
+      } catch (err) {
+        return { text: `Not recorded: ${err instanceof Error ? err.message : String(err)}` }
+      }
+    }
+    if (/^\s*milestone\b/i.test(e.args)) return { text: 'Usage: /agents-graph milestone <title> - <why>' }
     // Where no surface draws panes the reply is all there is to see.
     await quiet($.ui.open({ id: PANE, title: TITLE, focus: true }))
     const t = await $.clock.now()
-    return { text: summaryText(await snapshotOf($, t), await read($, others), t) }
+    const sched = scheduleLine(await read($, schedule))
+    return { text: summaryText(await snapshotOf($, t), await read($, others), t) + (sched ? `\n${sched}` : '') }
   })
 
   on('session.end', async ($, e, next) => {
@@ -824,6 +954,8 @@ export const register: Register = (on, options) => {
       const failed = (ran as { isError?: boolean }).isError === true
       const refused = 'deny' in ran && typeof ran.deny === 'string' && !QUIET_DENY.includes(e.tool) && !INTERNAL_TOOLS.includes(e.tool)
       if (setPath && !failed && !('deny' in ran && ran.deny)) await quiet(onSet($, setPath, !wasThere, e.agentId ?? 'main', t))
+      const release = SHELL_TOOLS.includes(e.tool) && !failed && !('deny' in ran && ran.deny) && typeof args.command === 'string' ? releaseOf(args.command) : null
+      if (release) await quiet(recordMilestone($, { kind: 'release', ...release, by: await byOf($, e.agentId) }))
       if (failed || refused) {
         const said = refused ? String((ran as { deny: string }).deny) : String((ran as { text?: unknown }).text ?? '')
         const miss = failed && EDIT_TOOLS.includes(e.tool) && /not found|string to replace|no match|has been modified|read it first/i.test(said)
@@ -895,6 +1027,8 @@ export const register: Register = (on, options) => {
       const chatter = talksPicture(mine, t, W)
       const notes = memosPicture(mine, t, W)
       const onSetRow = setRowPicture(mine, t, W)
+      const log = await read($, schedule)
+      const sched = schedulePicture(log, t, W, mine.sessionId)
       const pic = (p: { svg: string; width: number; height: number }, key: string, alt: string) => (
         // No height: the app may draw a picture narrower than asked, to fit the pane,
         // and with a fixed height it would leave empty bands above and below it.
@@ -908,6 +1042,7 @@ export const register: Register = (on, options) => {
         ...(chatter ? [{ key: 'own-talks', picture: chatter, alt: (mine.talks ?? []).slice(-6).map(k => talkLine(k, mine.agents)).join('. ') }] : []),
         ...(notes ? [{ key: 'own-memos', picture: notes, alt: (mine.memos ?? []).map(memoLine).join('. ') }] : []),
         ...(onSetRow ? [{ key: 'own-set', picture: onSetRow, alt: setLine(mine) }] : []),
+        ...(sched ? [{ key: 'own-schedule', picture: sched, alt: scheduleLine(log) }] : []),
         { key: 'own-body', picture: bodyPicture(mine, t, W, true, peers), alt: 'Plan, subagents and skills of this session' },
       ]
       const joined = stack(parts)
